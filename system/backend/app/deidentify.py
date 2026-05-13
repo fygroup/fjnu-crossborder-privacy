@@ -1,7 +1,6 @@
 """脱敏操作:mask / hash / generalize / truncate / suppress."""
 from __future__ import annotations
 import hashlib
-import os
 import secrets
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
