@@ -1,0 +1,222 @@
+[
+  {
+    "id": "NL-001",
+    "category": "禁止项",
+    "title": "国家机密信息",
+    "trigger": "field_pattern",
+    "patterns": ["机密", "secret", "confidential", "国家秘密"],
+    "condition": {"min_records": 1},
+    "action": "禁止出境",
+    "exemption": "无",
+    "legal_basis": "中华人民共和国保守国家秘密法 + DSL 第31条"
+  },
+  {
+    "id": "NL-002",
+    "category": "禁止项",
+    "title": "重要数据未备案",
+    "trigger": "data_category",
+    "patterns": ["重要数据"],
+    "condition": {"min_records": 1},
+    "action": "必须通过国家网信部门安全评估方可出境",
+    "exemption": "已完成安全评估",
+    "legal_basis": "数据出境安全评估办法 第4条"
+  },
+  {
+    "id": "NL-003",
+    "category": "禁止项",
+    "title": "未成年人(<14岁)个人信息",
+    "trigger": "field_pattern",
+    "patterns": ["年龄", "出生日期", "birthday", "age"],
+    "condition": {"min_records": 1, "value_check": "age_under_14"},
+    "action": "未经监护人单独同意禁止处理",
+    "exemption": "已取得监护人单独同意并完成 PIA",
+    "legal_basis": "PIPL 第31条"
+  },
+  {
+    "id": "NL-004",
+    "category": "禁止项",
+    "title": "生物识别原始数据",
+    "trigger": "field_pattern",
+    "patterns": ["人脸", "指纹", "虹膜", "声纹", "DNA", "face", "fingerprint"],
+    "condition": {"min_records": 1},
+    "action": "禁止出境原始生物识别数据,出境前须去标识化为不可逆模板",
+    "exemption": "仅传输哈希模板且接收方已完成专业认证",
+    "legal_basis": "PIPL 第28条 + 福建自贸区清单"
+  },
+  {
+    "id": "NL-005",
+    "category": "条件项",
+    "title": "个人行踪轨迹信息",
+    "trigger": "field_pattern",
+    "patterns": ["位置", "经纬度", "gps", "轨迹", "坐标", "location", "tracking"],
+    "condition": {"min_records": 1},
+    "action": "需达到 k≥5 或经过区级以上泛化",
+    "exemption": "已泛化到区级以上,且无精确时间戳",
+    "legal_basis": "PIPL 第28条 + 福建自贸区清单"
+  },
+  {
+    "id": "NL-006",
+    "category": "条件项",
+    "title": "金融账户信息",
+    "trigger": "field_pattern",
+    "patterns": ["银行卡", "信用卡", "账户", "card_no", "account", "iban"],
+    "condition": {"min_records": 1},
+    "action": "必须采用不可逆哈希假名化",
+    "exemption": "已使用 SHA-256+salt 哈希且 salt 不出境",
+    "legal_basis": "PIPL 第28条"
+  },
+  {
+    "id": "NL-007",
+    "category": "条件项",
+    "title": "医疗健康信息",
+    "trigger": "field_pattern",
+    "patterns": ["病历", "诊断", "medical", "health", "处方", "病史"],
+    "condition": {"min_records": 1},
+    "action": "需取得当事人单独书面同意 + PIA",
+    "exemption": "已完成 PIA 并保留同意书",
+    "legal_basis": "PIPL 第28条/第29条 + 台湾个资法 第6条"
+  },
+  {
+    "id": "NL-008",
+    "category": "条件项",
+    "title": "宗教信仰/政治倾向",
+    "trigger": "field_pattern",
+    "patterns": ["宗教", "信仰", "党派", "religion", "belief"],
+    "condition": {"min_records": 1},
+    "action": "原则上禁止跨境,例外情形需 PIA",
+    "exemption": "仅在法定事由内传输并完成 PIA",
+    "legal_basis": "PIPL 第28条"
+  },
+  {
+    "id": "NL-009",
+    "category": "条件项",
+    "title": "数据量级 ≥ 100 万人",
+    "trigger": "record_count",
+    "patterns": [],
+    "condition": {"min_records": 1000000},
+    "action": "必须通过国家网信部门安全评估,不可走标准合同路径",
+    "exemption": "无",
+    "legal_basis": "数据出境安全评估办法 第4条第(二)项"
+  },
+  {
+    "id": "NL-010",
+    "category": "条件项",
+    "title": "累计向境外提供 ≥ 10 万人个人信息",
+    "trigger": "record_count",
+    "patterns": [],
+    "condition": {"min_records": 100000},
+    "action": "必须通过国家网信部门安全评估",
+    "exemption": "本年度累计未达 10 万人",
+    "legal_basis": "数据出境安全评估办法 第4条第(三)项"
+  },
+  {
+    "id": "NL-011",
+    "category": "条件项",
+    "title": "累计向境外提供 ≥ 1 万人敏感个人信息",
+    "trigger": "record_count_sensitive",
+    "patterns": [],
+    "condition": {"min_records": 10000},
+    "action": "必须通过国家网信部门安全评估",
+    "exemption": "本年度累计未达 1 万人敏感信息",
+    "legal_basis": "数据出境安全评估办法 第4条第(三)项"
+  },
+  {
+    "id": "NL-012",
+    "category": "提示项",
+    "title": "数据量 < 10 万人",
+    "trigger": "record_count_under",
+    "patterns": [],
+    "condition": {"max_records": 100000},
+    "action": "可走标准合同备案路径(SCC),无需安全评估",
+    "exemption": "—",
+    "legal_basis": "个人信息出境标准合同办法 第4条"
+  },
+  {
+    "id": "NL-013",
+    "category": "条件项",
+    "title": "未签订标准合同(SCC)",
+    "trigger": "metadata",
+    "patterns": [],
+    "condition": {"requires_scc": true},
+    "action": "走标准合同路径前必须与接收方签订 SCC 并备案",
+    "exemption": "已签订 SCC 且向省级网信部门完成备案",
+    "legal_basis": "个人信息出境标准合同办法 第7条"
+  },
+  {
+    "id": "NL-014",
+    "category": "条件项",
+    "title": "未完成个人信息保护影响评估(PIA)",
+    "trigger": "metadata",
+    "patterns": [],
+    "condition": {"requires_pia": true},
+    "action": "跨境传输前必须完成 PIA 并形成评估报告",
+    "exemption": "已完成 PIA 且报告保存满 3 年",
+    "legal_basis": "PIPL 第55条/第56条"
+  },
+  {
+    "id": "NL-015",
+    "category": "条件项",
+    "title": "未取得当事人单独同意",
+    "trigger": "metadata",
+    "patterns": [],
+    "condition": {"requires_separate_consent": true},
+    "action": "跨境传输个人信息前应取得单独同意,告知接收方信息和处理目的",
+    "exemption": "已取得单独同意并保留证据",
+    "legal_basis": "PIPL 第39条"
+  },
+  {
+    "id": "NL-016",
+    "category": "条件项",
+    "title": "接收方位于高风险地区",
+    "trigger": "destination",
+    "patterns": [],
+    "condition": {"high_risk_regions": ["未确定", "无个人信息保护立法地区"]},
+    "action": "需特别审查接收方所在地的个人信息保护水平",
+    "exemption": "接收方在台湾、新加坡、欧盟等已有立法地区",
+    "legal_basis": "PIPL 第38条 + 台湾个资法 第21条"
+  },
+  {
+    "id": "NL-017",
+    "category": "提示项",
+    "title": "电商订单履约目的",
+    "trigger": "purpose",
+    "patterns": ["ecommerce_fulfillment", "logistics", "customs"],
+    "condition": {},
+    "action": "履约目的属于 PIPL 第13条第(二)项合同必需,无需另行取得同意,但仍需告知与跨境合规",
+    "exemption": "—",
+    "legal_basis": "PIPL 第13条第(二)项 + 台湾个资法 第19条第(二)款"
+  },
+  {
+    "id": "NL-018",
+    "category": "条件项",
+    "title": "员工/HR 数据跨境",
+    "trigger": "data_category",
+    "patterns": ["employee", "hr", "工资", "薪酬", "考勤"],
+    "condition": {"min_records": 1},
+    "action": "需符合 PIPL 第13条第(二)项 HR 必需场景,并履行告知义务",
+    "exemption": "—",
+    "legal_basis": "PIPL 第13条第(二)项"
+  },
+  {
+    "id": "NL-019",
+    "category": "条件项",
+    "title": "自动化决策结果",
+    "trigger": "data_category",
+    "patterns": ["score", "rating", "信用分", "评分"],
+    "condition": {"min_records": 1},
+    "action": "需向当事人说明并提供拒绝/人工复核途径",
+    "exemption": "—",
+    "legal_basis": "PIPL 第24条"
+  },
+  {
+    "id": "NL-020",
+    "category": "提示项",
+    "title": "福建自贸区跨境数据便利化",
+    "trigger": "geo_scope",
+    "patterns": ["fujian_ftz"],
+    "condition": {},
+    "action": "可适用《福建自贸试验区跨境数据流动负面清单》提供的便利化措施",
+    "exemption": "符合自贸区清单豁免范围",
+    "legal_basis": "福建自贸区跨境数据便利化文件"
+  }
+]
