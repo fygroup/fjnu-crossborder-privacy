@@ -338,7 +338,7 @@
             <div class="card">
                 <h2 style="margin-bottom: 15px;">⚠️ 重识别风险模拟</h2>
                 <div id="scenariosContainer">
-                    <!-- Populated by JS -->
+                    <div id="scenariosList"></div>
                 </div>
             </div>
 
@@ -380,16 +380,26 @@
             <div class="card">
                 <h2 style="margin-bottom: 15px;">📋 负面清单核验</h2>
                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
-                    <span style="font-size: 2em;">✅</span>
+                    <span id="negativeListIcon" style="font-size: 2em;">✅</span>
                     <div>
-                        <div style="font-weight: bold; color: #2e7d32;">未命中负面清单</div>
+                        <div id="negativeListStatus" style="font-weight: bold; color: #2e7d32;">未命中负面清单</div>
                         <div style="color: #666; font-size: 0.9em;">当前订单数据未落入福建自贸区数据出境负面清单限制范围</div>
                     </div>
                 </div>
-                <div style="color: #666; font-size: 0.9em; line-height: 1.6;">
+                <ul id="negativeListHits" class="action-list" style="margin-top: 10px;"></ul>
+                <div id="negativeListActions" style="color: #666; font-size: 0.9em; line-height: 1.6;">
                     注：虽然未直接命中，但涉及个人行踪轨迹信息（收货地址）需确保去标识化达到要求。如数据规模扩大至10万人以上，或涉及敏感个人信息（生物识别、金融账户等），需重新评估。
                 </div>
             </div>
+
+            <!-- Plain Summary -->
+            <div class="card" id="summaryCard" style="display:none;">
+                <h2 style="margin-bottom: 15px;">📝 通俗解读</h2>
+                <div id="summaryBox" style="background: #f8f9ff; padding: 15px; border-radius: 8px; line-height: 1.7; color: #444; white-space: pre-wrap;"></div>
+            </div>
+
+            <!-- Suggestion Box -->
+            <div id="suggestionBox" style="display:none;"></div>
 
             <!-- Report Actions -->
             <div class="card text-center">
@@ -410,7 +420,7 @@
     </footer>
 
     <script>
-        const API_BASE = 'http://localhost:9000';
+        const API_BASE = '/api/v1';
         const API_KEY = 'demo_key_change_in_prod';
         let backendData = null;
 
@@ -438,141 +448,128 @@
             });
         }
 
-        async function fetchDemoData() {
-            try {
-                const [identRes, reportRes] = await Promise.all([
-                    fetch(`${API_BASE}/api/v1/demo/identifiers`, { headers: { 'X-API-Key': API_KEY } }),
-                    fetch(`${API_BASE}/api/v1/demo/report`, { headers: { 'X-API-Key': API_KEY } })
-                ]);
-                const identifiers = await identRes.json();
-                const report = await reportRes.json();
-                return { identifiers, report };
-            } catch (e) {
-                console.warn('Backend unavailable, using local demo data', e);
-                return null;
+        function showBackendError(msg) {
+            let banner = document.getElementById('backendErrorBanner');
+            if (!banner) {
+                banner = document.createElement('div');
+                banner.id = 'backendErrorBanner';
+                banner.style.cssText = 'position:sticky;top:0;z-index:9999;background:#ffebee;color:#c62828;padding:12px 20px;text-align:center;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,0.1);';
+                document.body.insertBefore(banner, document.body.firstChild);
             }
+            banner.textContent = '⚠️ ' + msg;
         }
 
-        const fallbackData = {
-            identifierFields: [
-                { name: "收件人姓名", type: "直接标识符", risk: "high", sample: "王**", typeClass: "tag-high" },
-                { name: "手机号", type: "直接标识符", risk: "high", sample: "138****8888", typeClass: "tag-high" },
-                { name: "收货地址", type: "准标识符", risk: "medium", sample: "福建省福州市鼓楼区...", typeClass: "tag-medium" },
-                { name: "身份证号", type: "敏感个人信息", risk: "critical", sample: "350102********1234", typeClass: "tag-critical" },
-                { name: "订单号", type: "非敏感", risk: "low", sample: "TB20240512001", typeClass: "tag-low" },
-                { name: "商品名称", type: "非敏感", risk: "low", sample: "高山乌龙茶", typeClass: "tag-low" },
-                { name: "支付金额", type: "非敏感", risk: "low", sample: "299.00", typeClass: "tag-low" },
-                { name: "下单时间", type: "准标识符", risk: "medium", sample: "2024-05-12 10:30", typeClass: "tag-medium" }
-            ],
-            scenarios: [
-                {
-                    name: "地址+房产平台关联攻击",
-                    description: "攻击者通过收货地址中的小区名称，在房产交易或租房平台检索该小区住户信息，结合订单中的商品类型（如婴儿用品），推断出具体家庭身份。",
-                    risk: "高",
-                    mitigation: "将地址泛化至市级，不保留区县以下信息。"
-                },
-                {
-                    name: "手机号+快递柜关联攻击",
-                    description: "攻击者利用掩码后的手机号前3位与后4位，在快递柜取件通知等公开信息中筛选匹配，还原完整手机号。",
-                    risk: "中",
-                    mitigation: "使用令牌化替代简单掩码，确保手机号不可还原。"
+        async function callRealCalculate(file) {
+            // Parse headers from file to build identifiers list
+            let identifiers = [];
+            if (file.name.endsWith('.csv')) {
+                const text = await file.slice(0, 10240).text();
+                const lines = text.split(/\r?\n/).filter(l => l.trim());
+                if (lines.length > 0) {
+                    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+                    identifiers = autoIdentifyFields(headers);
                 }
-            ],
-            report: {
-                risk_level: 'medium',
-                risk_score: 3.2,
-                metrics: { k_anonymity: 3, l_diversity: 2.1, current_methods: ['掩码脱敏','手机掩码'], suggestion: 'k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号。' }
+            } else if (file.name.match(/\.xlsx?$/)) {
+                identifiers = autoIdentifyFields(['列1']);
+            } else if (file.name.endsWith('.json')) {
+                identifiers = autoIdentifyFields(['data']);
             }
-        };
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('identifiers', JSON.stringify(identifiers));
+
+            const res = await fetch(`${API_BASE}/calculate`, {
+                method: 'POST',
+                headers: { 'X-API-Key': API_KEY },
+                body: formData
+            });
+            if (!res.ok) {
+                throw new Error(`后端返回 ${res.status}: ${res.statusText}`);
+            }
+            const data = await res.json();
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            return data;
+        }
+
+        async function fetchDemoData() {
+            // Retained as last-resort static fallback; not called by primary flow.
+            return null;
+        }
+
+        function fallbackResults() {
+            return {
+                risk_level: 'medium',
+                risk_level_text: '🟡 中等风险',
+                risk_score: 3.2,
+                plain_summary: '检测到4个敏感字段，去标识化基本合格但k-匿名值不足。建议将收货地址泛化至市级后再传输数据。',
+                identifiers: [
+                    { field_name: '收件人姓名', field_type: 'direct', semantic: '直接标识符', confidence: 0.95, sample: '王**', risk_level: 'high' },
+                    { field_name: '手机号', field_type: 'direct', semantic: '直接标识符', confidence: 0.95, sample: '138****8888', risk_level: 'high' },
+                    { field_name: '收货地址', field_type: 'quasi', semantic: '准标识符', confidence: 0.9, sample: '福建省福州市鼓楼区...', risk_level: 'medium' },
+                    { field_name: '身份证号', field_type: 'sensitive', semantic: '敏感个人信息', confidence: 0.99, sample: '350102********1234', risk_level: 'critical' },
+                    { field_name: '订单号', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: 'TB20240512001', risk_level: 'low' },
+                    { field_name: '商品名称', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: '高山乌龙茶', risk_level: 'low' },
+                    { field_name: '支付金额', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: '299.00', risk_level: 'low' },
+                    { field_name: '下单时间', field_type: 'quasi', semantic: '准标识符', confidence: 0.85, sample: '2024-05-12 10:30', risk_level: 'medium' }
+                ],
+                metrics: {
+                    k_anonymity: 3,
+                    l_diversity: 2.1,
+                    current_methods: ['掩码脱敏', '手机掩码'],
+                    suggestion: 'k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号；身份证号建议使用不可逆哈希处理'
+                },
+                scenarios: [
+                    { name: '地址+房产平台关联攻击', description: '攻击者通过收货地址中的小区名称，在房产交易或租房平台检索该小区住户信息，结合订单中的商品类型（如婴儿用品），推断出具体家庭身份。', affected_rows: 12, risk: '高', mitigation: '将地址泛化至市级，不保留区县以下信息。' },
+                    { name: '手机号+快递柜关联攻击', description: '攻击者利用掩码后的手机号前3位与后4位，在快递柜取件通知等公开信息中筛选匹配，还原完整手机号。', affected_rows: 8, risk: '中', mitigation: '使用令牌化替代简单掩码，确保手机号不可还原。' }
+                ],
+                negative_list: {
+                    status: 'pass',
+                    hit_rules: [],
+                    required_actions: []
+                }
+            };
+        }
 
         function handleFileSelect(event) {
             const file = event.target.files[0];
             if (!file) return;
-            runRealUpload(file);
+            handleFileUpload(file);
         }
 
-        async function runRealUpload(file) {
+        async function handleFileUpload(file) {
             document.getElementById('uploadSection').style.display = 'none';
             document.getElementById('progressBar').classList.add('active');
             updateStep(2);
             document.getElementById('progressFill').style.width = '30%';
 
             try {
-                let identifiers = [];
-                if (file.name.endsWith('.csv')) {
-                    const text = await file.slice(0, 10240).text();
-                    const lines = text.split(/\r?\n/).filter(l => l.trim());
-                    if (lines.length > 0) {
-                        const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-                        identifiers = autoIdentifyFields(headers);
-                    }
-                } else if (file.name.match(/\.xlsx?$/)) {
-                    identifiers = autoIdentifyFields(['列1(请使用CSV以获得最佳体验)']);
-                }
-
-                if (identifiers.length === 0) {
-                    alert('无法识别文件字段，请确保是有效的CSV或Excel文件');
-                    location.reload();
-                    return;
-                }
-
                 document.getElementById('progressFill').style.width = '60%';
                 updateStep(3);
 
-                const formData = new FormData();
-                formData.append('file', file);
-                formData.append('identifiers', JSON.stringify(identifiers));
-
-                const res = await fetch(`${API_BASE}/api/v1/calculate`, {
-                    method: 'POST',
-                    headers: { 'X-API-Key': API_KEY },
-                    body: formData
-                });
-
-                const calcResult = await res.json();
-                if (calcResult.error) {
-                    alert('检测失败: ' + calcResult.error);
-                    location.reload();
-                    return;
-                }
-
-                // Merge real calculation with demo identifiers/scenarios
-                const demo = await fetchDemoData();
-                backendData = {
-                    identifierFields: identifiers.map(f => {
-                        const matched = FIELD_PATTERNS.find(p => p.patterns.some(pat => f.field_name.toLowerCase().includes(pat.toLowerCase())));
-                        return {
-                            name: f.field_name,
-                            type: f.field_type === 'direct' ? '直接标识符' : f.field_type === 'quasi' ? '准标识符' : f.field_type === 'sensitive' ? '敏感个人信息' : '非敏感',
-                            risk: f.risk_level,
-                            sample: matched ? matched.name : f.field_name,
-                            typeClass: matched ? matched.typeClass : 'tag-low'
-                        };
-                    }),
-                    scenarios: (demo && demo.report) ? fallbackData.scenarios : fallbackData.scenarios,
-                    report: {
-                        risk_level: calcResult.risk_level || 'medium',
-                        risk_score: calcResult.risk_level === 'low' ? 2.0 : calcResult.risk_level === 'high' ? 4.2 : 3.2,
-                        metrics: {
-                            k_anonymity: calcResult.metrics.k_anonymity,
-                            l_diversity: calcResult.metrics.l_diversity,
-                            current_methods: calcResult.metrics.current_methods,
-                            suggestion: calcResult.metrics.suggestion
-                        }
-                    }
-                };
+                const data = await callRealCalculate(file);
+                backendData = data;
 
                 document.getElementById('progressFill').style.width = '100%';
                 updateStep(4);
                 setTimeout(() => {
                     document.getElementById('resultsSection').classList.add('active');
-                    renderResults();
+                    renderResults(backendData);
                     window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
                 }, 600);
             } catch (e) {
-                console.error(e);
-                alert('上传或检测过程中出现错误，将使用演示数据');
-                await runDemo();
+                console.error('Real backend call failed:', e);
+                showBackendError('后端调用失败，已切换到演示数据：' + (e.message || e));
+                backendData = fallbackResults();
+                document.getElementById('progressFill').style.width = '100%';
+                updateStep(4);
+                setTimeout(() => {
+                    document.getElementById('resultsSection').classList.add('active');
+                    renderResults(backendData);
+                    window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
+                }, 600);
             }
         }
 
@@ -580,12 +577,10 @@
             document.getElementById('uploadSection').style.display = 'none';
             document.getElementById('progressBar').classList.add('active');
 
-            const dataPromise = fetchDemoData();
-
             const steps = [
-                { pct: 25, step: 2, delay: 800 },
-                { pct: 60, step: 3, delay: 1600 },
-                { pct: 100, step: 4, delay: 2500 }
+                { pct: 25, step: 2, delay: 600 },
+                { pct: 60, step: 3, delay: 1200 },
+                { pct: 100, step: 4, delay: 2000 }
             ];
             steps.forEach(({ pct, step, delay }) => {
                 setTimeout(() => {
@@ -594,14 +589,13 @@
                 }, delay);
             });
 
-            const backendResult = await dataPromise;
-            backendData = backendResult || fallbackData;
+            backendData = fallbackResults();
 
             setTimeout(() => {
                 document.getElementById('resultsSection').classList.add('active');
-                renderResults();
+                renderResults(backendData);
                 window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
-            }, 2800);
+            }, 2300);
         }
 
         function updateStep(stepNum) {
@@ -613,49 +607,162 @@
             }
         }
 
-        function renderResults() {
-            const data = backendData || fallbackData;
-            const report = data.report || fallbackData.report;
+        function semanticToText(t) {
+            if (!t) return '非敏感';
+            const map = { direct: '直接标识符', quasi: '准标识符', sensitive: '敏感个人信息', non_sensitive: '非敏感' };
+            return map[t] || t;
+        }
 
-            // Update risk summary
-            const riskMap = { low: { text: '🟢 低风险', class: 'risk-low' }, medium: { text: '🟡 中等风险', class: 'risk-medium' }, high: { text: '🔴 高风险', class: 'risk-high' } };
-            const r = riskMap[report.risk_level] || riskMap.medium;
+        function riskTagClass(risk) {
+            if (risk === 'critical') return 'tag-critical';
+            if (risk === 'high') return 'tag-high';
+            if (risk === 'medium') return 'tag-medium';
+            return 'tag-low';
+        }
+
+        function riskText(risk) {
+            if (risk === 'critical') return '极高';
+            if (risk === 'high') return '高';
+            if (risk === 'medium') return '中';
+            return '低';
+        }
+
+        function renderResults(data) {
+            data = data || fallbackResults();
+
+            // Risk badge + score
+            const riskMap = {
+                low: { text: '🟢 低风险', class: 'risk-low' },
+                medium: { text: '🟡 中等风险', class: 'risk-medium' },
+                high: { text: '🔴 高风险', class: 'risk-high' },
+                critical: { text: '🟣 极高风险', class: 'risk-critical' }
+            };
+            const r = riskMap[data.risk_level] || riskMap.medium;
             const badge = document.getElementById('riskBadge');
             badge.className = 'risk-badge ' + r.class;
-            badge.textContent = r.text;
-            document.getElementById('riskScore').textContent = report.risk_score || 3.2;
+            badge.textContent = data.risk_level_text || r.text;
+            const scoreEl = document.getElementById('riskScore');
+            if (scoreEl) scoreEl.textContent = data.risk_score != null ? data.risk_score : '—';
 
-            // Update metrics
-            if (report.metrics) {
-                document.getElementById('kValue').textContent = report.metrics.k_anonymity;
-                document.getElementById('lValue').textContent = report.metrics.l_diversity;
-                document.getElementById('currentMethods').textContent = (report.metrics.current_methods || []).join('、') || '无';
-                const sugList = document.getElementById('suggestions');
-                if (report.metrics.suggestion) {
-                    sugList.innerHTML = report.metrics.suggestion.split('；').map(s => `<li>${s}</li>`).join('');
+            const summaryText = data.plain_summary || '';
+            const riskSummaryEl = document.getElementById('riskSummary');
+            if (riskSummaryEl && summaryText) riskSummaryEl.textContent = summaryText;
+            const summaryCard = document.getElementById('summaryCard');
+            const summaryBox = document.getElementById('summaryBox');
+            if (summaryBox && summaryText) {
+                summaryBox.textContent = summaryText;
+                if (summaryCard) summaryCard.style.display = 'block';
+            }
+
+            // Identifier table
+            const tbody = document.getElementById('identifierTable');
+            const identifiers = data.identifiers || [];
+            tbody.innerHTML = identifiers.map(f => {
+                const semantic = f.semantic || semanticToText(f.field_type);
+                const tagCls = riskTagClass(f.risk_level);
+                const sample = f.sample != null ? f.sample : '';
+                return `
+                    <tr>
+                        <td><strong>${f.field_name}</strong></td>
+                        <td>${semantic}</td>
+                        <td><span class="tag ${tagCls}">${riskText(f.risk_level)}</span></td>
+                        <td style="font-family: monospace; color: #666;">${sample}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Metrics
+            const metrics = data.metrics || {};
+            const kEl = document.getElementById('kValue');
+            const lEl = document.getElementById('lValue');
+            if (kEl) kEl.textContent = metrics.k_anonymity != null ? metrics.k_anonymity : '—';
+            if (lEl) lEl.textContent = metrics.l_diversity != null ? metrics.l_diversity : '—';
+
+            const kStatus = document.getElementById('kStatus');
+            if (kStatus) {
+                if (metrics.k_anonymity != null && metrics.k_anonymity >= 5) {
+                    kStatus.className = 'metric-status status-pass';
+                    kStatus.textContent = '✅ 达标 (≥ 5)';
+                } else {
+                    kStatus.className = 'metric-status status-fail';
+                    kStatus.textContent = '❌ 建议 ≥ 5';
+                }
+            }
+            const lStatus = document.getElementById('lStatus');
+            if (lStatus) {
+                if (metrics.l_diversity != null && metrics.l_diversity >= 2) {
+                    lStatus.className = 'metric-status status-pass';
+                    lStatus.textContent = '✅ 达标';
+                } else {
+                    lStatus.className = 'metric-status status-fail';
+                    lStatus.textContent = '❌ 建议 ≥ 2';
                 }
             }
 
-            // Render identifier table
-            const tbody = document.getElementById('identifierTable');
-            tbody.innerHTML = data.identifierFields.map(f => `
-                <tr>
-                    <td><strong>${f.name}</strong></td>
-                    <td>${f.type}</td>
-                    <td><span class="tag ${f.typeClass}">${f.risk === 'high' ? '高' : f.risk === 'medium' ? '中' : f.risk === 'critical' ? '极高' : '低'}</span></td>
-                    <td style="font-family: monospace; color: #666;">${f.sample}</td>
-                </tr>
-            `).join('');
+            const cm = document.getElementById('currentMethods');
+            if (cm) cm.textContent = (metrics.current_methods || []).join('、') || '无';
 
-            // Render scenarios
-            const scContainer = document.getElementById('scenariosContainer');
-            scContainer.innerHTML = data.scenarios.map(s => `
-                <div style="background: #fff3e0; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #ff9800;">
-                    <div style="font-weight: bold; margin-bottom: 5px;">🎯 ${s.name} <span class="tag ${s.risk === '高' ? 'tag-high' : 'tag-medium'}">风险：${s.risk}</span></div>
-                    <div style="color: #555; font-size: 0.95em; margin-bottom: 8px;">${s.description}</div>
-                    <div style="color: #2e7d32; font-size: 0.9em;">✅ 缓解建议：${s.mitigation}</div>
-                </div>
-            `).join('');
+            const sugList = document.getElementById('suggestions');
+            if (sugList && metrics.suggestion) {
+                const parts = String(metrics.suggestion).split(/[；;]/).filter(s => s.trim());
+                sugList.innerHTML = parts.map(s => `<li>${s.trim()}</li>`).join('') || `<li>${metrics.suggestion}</li>`;
+            }
+
+            // Scenarios
+            const scList = document.getElementById('scenariosList');
+            const scenarios = data.scenarios || [];
+            if (scList) {
+                scList.innerHTML = scenarios.map(s => {
+                    const riskTag = s.risk === '高' || s.risk === 'high' ? 'tag-high'
+                        : s.risk === '极高' || s.risk === 'critical' ? 'tag-critical'
+                        : 'tag-medium';
+                    const affected = s.affected_rows != null ? `<span style="color:#888;font-size:0.85em;margin-left:8px;">影响行数：${s.affected_rows}</span>` : '';
+                    return `
+                        <div style="background: #fff3e0; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #ff9800;">
+                            <div style="font-weight: bold; margin-bottom: 5px;">🎯 ${s.name} <span class="tag ${riskTag}">风险：${s.risk}</span>${affected}</div>
+                            <div style="color: #555; font-size: 0.95em; margin-bottom: 8px;">${s.description || ''}</div>
+                            <div style="color: #2e7d32; font-size: 0.9em;">✅ 缓解建议：${s.mitigation || ''}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Negative list
+            const nl = data.negative_list || { status: 'pass', hit_rules: [], required_actions: [] };
+            const nlStatus = document.getElementById('negativeListStatus');
+            const nlIcon = document.getElementById('negativeListIcon');
+            const nlHits = document.getElementById('negativeListHits');
+            const nlActions = document.getElementById('negativeListActions');
+            if (nlStatus) {
+                if (nl.status === 'pass') {
+                    nlStatus.textContent = '未命中负面清单';
+                    nlStatus.style.color = '#2e7d32';
+                    if (nlIcon) nlIcon.textContent = '✅';
+                } else if (nl.status === 'warning') {
+                    nlStatus.textContent = '部分命中负面清单（需关注）';
+                    nlStatus.style.color = '#ef6c00';
+                    if (nlIcon) nlIcon.textContent = '⚠️';
+                } else {
+                    nlStatus.textContent = '命中负面清单（需处置）';
+                    nlStatus.style.color = '#c62828';
+                    if (nlIcon) nlIcon.textContent = '⛔';
+                }
+            }
+            if (nlHits) {
+                const hits = nl.hit_rules || [];
+                if (hits.length === 0) {
+                    nlHits.innerHTML = '';
+                } else {
+                    nlHits.innerHTML = hits.map(h => `<li>${typeof h === 'string' ? h : (h.rule || h.name || JSON.stringify(h))}</li>`).join('');
+                }
+            }
+            if (nlActions) {
+                const actions = nl.required_actions || [];
+                if (actions.length > 0) {
+                    nlActions.innerHTML = '<strong>建议处置：</strong><ul class="action-list">' +
+                        actions.map(a => `<li>${a}</li>`).join('') + '</ul>';
+                }
+            }
         }
 
         // Drag and drop support
