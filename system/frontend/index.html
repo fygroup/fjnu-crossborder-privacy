@@ -342,6 +342,24 @@
                 </div>
             </div>
 
+<div class="card" id="deidCard" style="display:none">
+  <h2>🛠️ 自助脱敏工具</h2>
+  <p style="color:#666;font-size:13px">勾选要处理的字段,选择脱敏方式,即可下载处理后的文件。</p>
+  <table style="width:100%;border-collapse:collapse;margin:10px 0">
+    <thead>
+      <tr style="background:#ecf0f1">
+        <th style="padding:6px;border:1px solid #ddd">选</th>
+        <th style="padding:6px;border:1px solid #ddd">字段</th>
+        <th style="padding:6px;border:1px solid #ddd">操作</th>
+        <th style="padding:6px;border:1px solid #ddd">参数</th>
+      </tr>
+    </thead>
+    <tbody id="deidFields"></tbody>
+  </table>
+  <button id="runDeid" class="btn btn-primary">执行并下载</button>
+  <div id="deidSummary" style="margin-top:12px"></div>
+</div>
+
             <!-- Legal Analysis -->
             <div class="card">
                 <h2 style="margin-bottom: 15px;">⚖️ 法规适用分析</h2>
@@ -572,6 +590,7 @@
                 setTimeout(() => {
                     document.getElementById('resultsSection').classList.add('active');
                     renderResults(backendData);
+                    showDeidPanel(backendData.identifiers);
                     window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
                 }, 600);
             } catch (e) {
@@ -583,6 +602,7 @@
                 setTimeout(() => {
                     document.getElementById('resultsSection').classList.add('active');
                     renderResults(backendData);
+                    showDeidPanel(backendData.identifiers);
                     window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
                 }, 600);
             }
@@ -852,6 +872,86 @@
           if (e.key === 'Enter') askQA();
         });
         loadQAPresets();
+
+        function showDeidPanel(identifiers) {
+          document.getElementById('deidCard').style.display = 'block';
+          const ops = {
+            name:    { ops: ['mask', 'hash', 'suppress'], default: 'mask', defParams: '{"keep_first":1}' },
+            phone:   { ops: ['mask', 'hash', 'suppress'], default: 'mask', defParams: '{"keep_prefix":3,"keep_suffix":4}' },
+            id_card: { ops: ['hash', 'mask', 'truncate', 'suppress'], default: 'hash', defParams: '{"algorithm":"sha256"}' },
+            email:   { ops: ['mask', 'hash', 'suppress'], default: 'mask', defParams: '{"keep_prefix":2}' },
+            address: { ops: ['generalize', 'suppress'], default: 'generalize', defParams: '{"level":"city"}' },
+            datetime:{ ops: ['generalize', 'suppress'], default: 'generalize', defParams: '{"level":"day"}' },
+          };
+
+          document.getElementById('deidFields').innerHTML = identifiers.map((f, i) => {
+            const cfg = ops[f.semantic] || { ops: ['mask','hash','suppress'], default: 'mask', defParams: '{}' };
+            return `
+              <tr data-idx="${i}">
+                <td style="text-align:center;padding:6px;border:1px solid #ddd">
+                  <input type="checkbox" class="deid-check" ${f.risk_level === 'high' || f.risk_level === 'critical' ? 'checked' : ''} />
+                </td>
+                <td style="padding:6px;border:1px solid #ddd">${f.field_name} <small style="color:#888">(${f.semantic})</small></td>
+                <td style="padding:6px;border:1px solid #ddd">
+                  <select class="deid-op">
+                    ${cfg.ops.map(op => `<option value="${op}" ${op===cfg.default?'selected':''}>${op}</option>`).join('')}
+                  </select>
+                </td>
+                <td style="padding:6px;border:1px solid #ddd">
+                  <input class="deid-params" value='${cfg.defParams}' style="width:200px;font-family:monospace;font-size:12px" />
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        document.getElementById('runDeid').addEventListener('click', async () => {
+          const file = window._lastUploadedFile;
+          if (!file) { alert('请先上传文件'); return; }
+          const rows = Array.from(document.querySelectorAll('#deidFields tr'));
+          const operations = rows.filter(tr => tr.querySelector('.deid-check').checked).map(tr => {
+            const idx = parseInt(tr.dataset.idx);
+            const field = backendData.identifiers[idx].field_name;
+            const op = tr.querySelector('.deid-op').value;
+            let params = {};
+            try { params = JSON.parse(tr.querySelector('.deid-params').value); } catch (e) {}
+            return { field, op, params };
+          });
+          if (!operations.length) { alert('请至少勾选一个字段'); return; }
+
+          const csvB64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+
+          const resp = await fetch(`${API_BASE}/deidentify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+            body: JSON.stringify({ task_id: backendData.task_id, csv_b64: csvB64, operations }),
+          });
+          if (!resp.ok) { alert('脱敏失败: ' + await resp.text()); return; }
+          const result = await resp.json();
+
+          // Use blob download to include X-API-Key header
+          const dl = await fetch(`${API_BASE}/deidentify/download/${result.deid_id}.csv`,
+            { headers: { 'X-API-Key': API_KEY } });
+          const blob = await dl.blob();
+          const downloadUrl = URL.createObjectURL(blob);
+
+          document.getElementById('deidSummary').innerHTML = `
+            <div style="background:#d4edda;color:#155724;padding:10px;border-radius:6px">
+              ✅ 处理完成。新 k 值: <b>${result.metrics_after.k_anonymity}</b>,
+              l 多样性: <b>${result.metrics_after.l_diversity}</b>,
+              新风险等级: <b>${result.metrics_after.risk_level_text}</b>
+            </div>
+            <h4>变更明细:</h4>
+            <ul>${result.changes_summary.map(c => `<li>${c.field}: ${c.before} → ${c.after} (${c.rows_affected} 行)</li>`).join('')}</ul>
+            <a href="${downloadUrl}" download="${result.deid_id}.csv"
+               class="btn btn-success" style="display:inline-block;margin-top:10px">📥 下载脱敏后文件</a>
+          `;
+        });
     </script>
 </body>
 </html>
