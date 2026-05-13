@@ -94,7 +94,7 @@
     "trigger": "record_count",
     "patterns": [],
     "condition": {"min_records": 1000000},
-    "action": "必须通过国家网信部门安全评估,不可走标准合同路径",
+    "action": "需通过国家网信部门安全评估,不可走标准合同路径",
     "exemption": "无",
     "legal_basis": "数据出境安全评估办法 第4条第(二)项"
   },
