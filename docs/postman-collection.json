@@ -1,0 +1,105 @@
+{
+  "info": {
+    "name": "闽台跨境电商合规自检工具 API",
+    "description": "福建师范大学 法学部/网络空间安全学院 联合研制",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "item": [
+    {
+      "name": "健康检查",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:9000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "9000",
+          "path": ["health"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "匿名性计算",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-API-Key", "value": "demo_key_change_in_prod" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "file", "type": "file", "src": "/path/to/orders.csv" },
+            { "key": "identifiers", "type": "text", "value": "[{\"field_name\":\"收件人姓名\",\"field_type\":\"direct\"},{\"field_name\":\"手机号\",\"field_type\":\"direct\"},{\"field_name\":\"收货地址\",\"field_type\":\"quasi\"}]" }
+          ]
+        },
+        "url": {
+          "raw": "http://localhost:9000/api/v1/calculate",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "9000",
+          "path": ["api", "v1", "calculate"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "地址解析",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-API-Key", "value": "demo_key_change_in_prod" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"address\":\"福建省福州市鼓楼区五四路128号\",\"generalize_to\":\"city\"}"
+        },
+        "url": {
+          "raw": "http://localhost:9000/api/v1/address/parse",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "9000",
+          "path": ["api", "v1", "address", "parse"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "演示数据-标识符",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-API-Key", "value": "demo_key_change_in_prod" }
+        ],
+        "url": {
+          "raw": "http://localhost:9000/api/v1/demo/identifiers",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "9000",
+          "path": ["api", "v1", "demo", "identifiers"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "演示数据-报告",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-API-Key", "value": "demo_key_change_in_prod" }
+        ],
+        "url": {
+          "raw": "http://localhost:9000/api/v1/demo/report",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "9000",
+          "path": ["api", "v1", "demo", "report"]
+        }
+      },
+      "response": []
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  compliance-backend:
+    build: ./backend
+    container_name: fjnu-compliance-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=demo_key_change_in_prod
+      - ENVIRONMENT=demo
+    tmpfs:
+      - /dev/shm/compliance_uploads:size=500m,mode=1777
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Optional: lightweight nginx for static frontend
+  frontend:
+    image: nginx:latest
+    container_name: fjnu-compliance-frontend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+    depends_on:
+      - compliance-backend

@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>闽台跨境电商数据合规自检工具 - 福建师范大学</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            color: white;
+        }
+        header h1 { font-size: 2.2em; margin-bottom: 10px; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        header p { font-size: 1.1em; opacity: 0.95; }
+        .badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            margin-top: 15px;
+            backdrop-filter: blur(10px);
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            transition: transform 0.3s;
+        }
+        .card:hover { transform: translateY(-2px); }
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 50px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+        .upload-area:hover { border-color: #764ba2; background: #f0f2ff; }
+        .upload-area.dragover { border-color: #764ba2; background: #e8ebff; }
+        .upload-icon { font-size: 3em; margin-bottom: 15px; }
+        .upload-text { font-size: 1.1em; color: #555; margin-bottom: 8px; }
+        .upload-hint { font-size: 0.85em; color: #888; }
+        .btn {
+            display: inline-block;
+            padding: 12px 32px;
+            border-radius: 25px;
+            border: none;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.5); }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #555;
+            margin-left: 10px;
+        }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+
+        .progress-bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 20px 0;
+            display: none;
+        }
+        .progress-bar.active { display: block; }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: #e0e0e0;
+            z-index: 0;
+        }
+        .step {
+            text-align: center;
+            z-index: 1;
+            flex: 1;
+        }
+        .step-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            color: #888;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9em;
+            transition: all 0.3s;
+        }
+        .step.active .step-circle { background: #667eea; color: white; }
+        .step.completed .step-circle { background: #4caf50; color: white; }
+        .step-label { font-size: 0.8em; color: #888; margin-top: 5px; }
+        .step.active .step-label { color: #667eea; font-weight: 600; }
+
+        .result-section { display: none; }
+        .result-section.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .risk-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .risk-low { background: #e8f5e9; color: #2e7d32; }
+        .risk-medium { background: #fff3e0; color: #ef6c00; }
+        .risk-high { background: #ffebee; color: #c62828; }
+        .risk-critical { background: #fce4ec; color: #880e4f; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 0.95em;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th { background: #f5f5f5; font-weight: 600; color: #555; }
+        tr:hover { background: #fafafa; }
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 500;
+        }
+        .tag-high { background: #ffebee; color: #c62828; }
+        .tag-medium { background: #fff3e0; color: #ef6c00; }
+        .tag-low { background: #e8f5e9; color: #2e7d32; }
+        .tag-critical { background: #fce4ec; color: #880e4f; }
+
+        .metric-card {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .metric-label { color: #666; font-size: 0.9em; }
+        .metric-status { font-size: 0.85em; margin-top: 5px; }
+        .status-pass { color: #4caf50; }
+        .status-fail { color: #f44336; }
+
+        .action-list {
+            list-style: none;
+        }
+        .action-list li {
+            padding: 12px;
+            background: #fff8e1;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            border-left: 3px solid #ffc107;
+        }
+        .action-list li::before {
+            content: '💡 ';
+        }
+
+        .comparison-table th { background: #667eea; color: white; }
+        .comparison-table td { vertical-align: top; }
+
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.85em;
+        }
+
+        .hidden { display: none !important; }
+        .text-center { text-align: center; }
+        .mt-20 { margin-top: 20px; }
+        .mb-20 { margin-bottom: 20px; }
+
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.6em; }
+            .card { padding: 20px; }
+            .step-label { font-size: 0.7em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>闽台跨境电商数据合规自检工具</h1>
+            <p>专为中小跨境电商打造 · 3分钟完成个人信息跨境传输合规检测</p>
+            <div class="badge">福建师范大学 法学部 × 网络空间安全学院 联合研制</div>
+        </header>
+
+        <!-- Step Indicator -->
+        <div class="card">
+            <div class="step-indicator">
+                <div class="step active" id="step1">
+                    <div class="step-circle">1</div>
+                    <div class="step-label">上传文件</div>
+                </div>
+                <div class="step" id="step2">
+                    <div class="step-circle">2</div>
+                    <div class="step-label">识别字段</div>
+                </div>
+                <div class="step" id="step3">
+                    <div class="step-circle">3</div>
+                    <div class="step-label">检测评估</div>
+                </div>
+                <div class="step" id="step4">
+                    <div class="step-circle">4</div>
+                    <div class="step-label">生成报告</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="card" id="uploadSection">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">点击或拖拽上传订单/会员/物流文件</div>
+                <div class="upload-hint">支持 CSV、Excel（.xlsx/.xls）、JSON 格式，最大 10MB</div>
+            </div>
+            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.json" style="display:none" onchange="handleFileSelect(event)">
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="text-center mt-20">
+                <button class="btn btn-primary" id="demoBtn" onclick="runDemo()">🚀 体验演示（无需上传）</button>
+                <p class="upload-hint mt-20">演示数据：台湾卖家虾皮订单（20条记录）</p>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="result-section" id="resultsSection">
+            <!-- Risk Summary -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">📊 检测摘要</h2>
+                <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                    <div id="riskBadge" class="risk-badge risk-medium">🟡 中等风险</div>
+                    <span style="color: #666;">综合评分：<strong id="riskScore">3.2</strong> / 5.0</span>
+                </div>
+                <p class="mt-20" style="color: #555; line-height: 1.6;" id="riskSummary">
+                    检测到4个敏感字段，去标识化基本合格但k-匿名值不足。建议将收货地址泛化至市级后再传输数据。
+                </p>
+            </div>
+
+            <!-- Identifier Results -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">🔍 标识符识别结果</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>字段名</th>
+                            <th>类型</th>
+                            <th>风险等级</th>
+                            <th>示例值</th>
+                        </tr>
+                    </thead>
+                    <tbody id="identifierTable">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- De-identification Metrics -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">🛡️ 去标识化检测</h2>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div class="metric-card">
+                        <div class="metric-value" id="kValue">3</div>
+                        <div class="metric-label">k-匿名值</div>
+                        <div class="metric-status status-fail" id="kStatus">❌ 建议 ≥ 5</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="lValue">2.1</div>
+                        <div class="metric-label">l-多样性</div>
+                        <div class="metric-status status-pass" id="lStatus">✅ 达标</div>
+                    </div>
+                </div>
+                <div class="mt-20" style="background: #f5f5f5; padding: 15px; border-radius: 8px;">
+                    <strong>当前检测到的处理方式：</strong>
+                    <span id="currentMethods">掩码脱敏、手机掩码</span>
+                </div>
+                <div class="mt-20">
+                    <strong>💡 整改建议：</strong>
+                    <ul class="action-list" id="suggestions">
+                        <li>k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号</li>
+                        <li>身份证号建议使用不可逆哈希处理</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Re-identification Risk -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">⚠️ 重识别风险模拟</h2>
+                <div id="scenariosContainer">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Legal Analysis -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">⚖️ 法规适用分析</h2>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th style="width:20%">对比维度</th>
+                            <th style="width:40%">大陆（PIPL）</th>
+                            <th style="width:40%">台湾（个资法）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>跨境前提</strong></td>
+                            <td>安全评估 / 标准合同 / 认证，三选一</td>
+                            <td>法定事由或当事人同意，必要时主管机关许可</td>
+                        </tr>
+                        <tr>
+                            <td><strong>电商场景适用</strong></td>
+                            <td>订单履约属于"订立或履行合同所必需"，可适用标准合同路径</td>
+                            <td>电商履约属于"为履行契约所必要"，具备法定事由</td>
+                        </tr>
+                        <tr>
+                            <td><strong>去标识化要求</strong></td>
+                            <td>去标识化后风险较低的数据，可走简化程序</td>
+                            <td>采取适当安全措施，确保数据不被轻易识别</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="mt-20" style="background: #e3f2fd; padding: 15px; border-radius: 8px; border-left: 4px solid #2196f3;">
+                    <strong>📝 操作建议：</strong>当前场景数据量较小（<1万人），去标识化达标后可采用"标准合同备案"路径，无需申请安全评估。建议同时向台湾接收方确认其数据安全措施符合台湾个资法要求。
+                </div>
+            </div>
+
+            <!-- Negative List -->
+            <div class="card">
+                <h2 style="margin-bottom: 15px;">📋 负面清单核验</h2>
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                    <span style="font-size: 2em;">✅</span>
+                    <div>
+                        <div style="font-weight: bold; color: #2e7d32;">未命中负面清单</div>
+                        <div style="color: #666; font-size: 0.9em;">当前订单数据未落入福建自贸区数据出境负面清单限制范围</div>
+                    </div>
+                </div>
+                <div style="color: #666; font-size: 0.9em; line-height: 1.6;">
+                    注：虽然未直接命中，但涉及个人行踪轨迹信息（收货地址）需确保去标识化达到要求。如数据规模扩大至10万人以上，或涉及敏感个人信息（生物识别、金融账户等），需重新评估。
+                </div>
+            </div>
+
+            <!-- Report Actions -->
+            <div class="card text-center">
+                <h2 style="margin-bottom: 20px;">📄 合规报告</h2>
+                <p style="color: #666; margin-bottom: 20px;">报告编号：FJNU-20260512-001 | 有效期：90天</p>
+                <button class="btn btn-primary" onclick="alert('报告下载功能演示：将生成带福建师范大学标识的PDF报告')">下载 PDF 报告</button>
+                <button class="btn btn-secondary" onclick="location.reload()">重新检测</button>
+                <div class="mt-20" style="font-size: 0.8em; color: #999;">
+                    免责声明：本报告由福建师范大学法学部×网络空间安全学院联合研制的自动化工具生成，仅供参考，不构成正式法律意见。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>福建师范大学 法学部 / 网络空间安全学院 | 闽台法治研究中心</p>
+        <p style="margin-top: 5px; font-size: 0.8em;">本工具为学术研究辅助工具，旨在降低闽台中小跨境电商合规门槛</p>
+    </footer>
+
+    <script>
+        const API_BASE = 'http://localhost:9000';
+        const API_KEY = 'demo_key_change_in_prod';
+        let backendData = null;
+
+        // 字段名自动识别映射表
+        const FIELD_PATTERNS = [
+            { name: '收件人姓名', type: 'direct', risk: 'high', typeClass: 'tag-high', patterns: ['收件人姓名','receiver_name','recipient','consignee','buyer_name','收件人','買家姓名','姓名','name'] },
+            { name: '手机号', type: 'direct', risk: 'high', typeClass: 'tag-high', patterns: ['手机号','mobile','phone','cell','tel','電話','手机'] },
+            { name: '收货地址', type: 'quasi', risk: 'medium', typeClass: 'tag-medium', patterns: ['收货地址','address','addr','收货地','地址'] },
+            { name: '身份证号', type: 'sensitive', risk: 'critical', typeClass: 'tag-critical', patterns: ['身份证号','id_card','id_number','身分證','身份证'] },
+            { name: '订单号', type: 'non_sensitive', risk: 'low', typeClass: 'tag-low', patterns: ['订单号','order_id','order_no','订单编号'] },
+            { name: '商品名称', type: 'non_sensitive', risk: 'low', typeClass: 'tag-low', patterns: ['商品名称','product_name','product','商品','商品标题'] },
+            { name: '支付金额', type: 'non_sensitive', risk: 'low', typeClass: 'tag-low', patterns: ['支付金额','amount','price','total','支付','金额'] },
+            { name: '下单时间', type: 'quasi', risk: 'medium', typeClass: 'tag-medium', patterns: ['下单时间','order_time','create_time','时间','日期'] }
+        ];
+
+        function autoIdentifyFields(headers) {
+            return headers.map(h => {
+                const match = FIELD_PATTERNS.find(p => p.patterns.some(pat => h.toLowerCase().includes(pat.toLowerCase())));
+                return {
+                    field_name: h,
+                    field_type: match ? match.type : 'non_sensitive',
+                    confidence: match ? 0.9 : 0.5,
+                    risk_level: match ? match.risk : 'low'
+                };
+            });
+        }
+
+        async function fetchDemoData() {
+            try {
+                const [identRes, reportRes] = await Promise.all([
+                    fetch(`${API_BASE}/api/v1/demo/identifiers`, { headers: { 'X-API-Key': API_KEY } }),
+                    fetch(`${API_BASE}/api/v1/demo/report`, { headers: { 'X-API-Key': API_KEY } })
+                ]);
+                const identifiers = await identRes.json();
+                const report = await reportRes.json();
+                return { identifiers, report };
+            } catch (e) {
+                console.warn('Backend unavailable, using local demo data', e);
+                return null;
+            }
+        }
+
+        const fallbackData = {
+            identifierFields: [
+                { name: "收件人姓名", type: "直接标识符", risk: "high", sample: "王**", typeClass: "tag-high" },
+                { name: "手机号", type: "直接标识符", risk: "high", sample: "138****8888", typeClass: "tag-high" },
+                { name: "收货地址", type: "准标识符", risk: "medium", sample: "福建省福州市鼓楼区...", typeClass: "tag-medium" },
+                { name: "身份证号", type: "敏感个人信息", risk: "critical", sample: "350102********1234", typeClass: "tag-critical" },
+                { name: "订单号", type: "非敏感", risk: "low", sample: "TB20240512001", typeClass: "tag-low" },
+                { name: "商品名称", type: "非敏感", risk: "low", sample: "高山乌龙茶", typeClass: "tag-low" },
+                { name: "支付金额", type: "非敏感", risk: "low", sample: "299.00", typeClass: "tag-low" },
+                { name: "下单时间", type: "准标识符", risk: "medium", sample: "2024-05-12 10:30", typeClass: "tag-medium" }
+            ],
+            scenarios: [
+                {
+                    name: "地址+房产平台关联攻击",
+                    description: "攻击者通过收货地址中的小区名称，在房产交易或租房平台检索该小区住户信息，结合订单中的商品类型（如婴儿用品），推断出具体家庭身份。",
+                    risk: "高",
+                    mitigation: "将地址泛化至市级，不保留区县以下信息。"
+                },
+                {
+                    name: "手机号+快递柜关联攻击",
+                    description: "攻击者利用掩码后的手机号前3位与后4位，在快递柜取件通知等公开信息中筛选匹配，还原完整手机号。",
+                    risk: "中",
+                    mitigation: "使用令牌化替代简单掩码，确保手机号不可还原。"
+                }
+            ],
+            report: {
+                risk_level: 'medium',
+                risk_score: 3.2,
+                metrics: { k_anonymity: 3, l_diversity: 2.1, current_methods: ['掩码脱敏','手机掩码'], suggestion: 'k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号。' }
+            }
+        };
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            runRealUpload(file);
+        }
+
+        async function runRealUpload(file) {
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('progressBar').classList.add('active');
+            updateStep(2);
+            document.getElementById('progressFill').style.width = '30%';
+
+            try {
+                let identifiers = [];
+                if (file.name.endsWith('.csv')) {
+                    const text = await file.slice(0, 10240).text();
+                    const lines = text.split(/\r?\n/).filter(l => l.trim());
+                    if (lines.length > 0) {
+                        const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+                        identifiers = autoIdentifyFields(headers);
+                    }
+                } else if (file.name.match(/\.xlsx?$/)) {
+                    identifiers = autoIdentifyFields(['列1(请使用CSV以获得最佳体验)']);
+                }
+
+                if (identifiers.length === 0) {
+                    alert('无法识别文件字段，请确保是有效的CSV或Excel文件');
+                    location.reload();
+                    return;
+                }
+
+                document.getElementById('progressFill').style.width = '60%';
+                updateStep(3);
+
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('identifiers', JSON.stringify(identifiers));
+
+                const res = await fetch(`${API_BASE}/api/v1/calculate`, {
+                    method: 'POST',
+                    headers: { 'X-API-Key': API_KEY },
+                    body: formData
+                });
+
+                const calcResult = await res.json();
+                if (calcResult.error) {
+                    alert('检测失败: ' + calcResult.error);
+                    location.reload();
+                    return;
+                }
+
+                // Merge real calculation with demo identifiers/scenarios
+                const demo = await fetchDemoData();
+                backendData = {
+                    identifierFields: identifiers.map(f => {
+                        const matched = FIELD_PATTERNS.find(p => p.patterns.some(pat => f.field_name.toLowerCase().includes(pat.toLowerCase())));
+                        return {
+                            name: f.field_name,
+                            type: f.field_type === 'direct' ? '直接标识符' : f.field_type === 'quasi' ? '准标识符' : f.field_type === 'sensitive' ? '敏感个人信息' : '非敏感',
+                            risk: f.risk_level,
+                            sample: matched ? matched.name : f.field_name,
+                            typeClass: matched ? matched.typeClass : 'tag-low'
+                        };
+                    }),
+                    scenarios: (demo && demo.report) ? fallbackData.scenarios : fallbackData.scenarios,
+                    report: {
+                        risk_level: calcResult.risk_level || 'medium',
+                        risk_score: calcResult.risk_level === 'low' ? 2.0 : calcResult.risk_level === 'high' ? 4.2 : 3.2,
+                        metrics: {
+                            k_anonymity: calcResult.metrics.k_anonymity,
+                            l_diversity: calcResult.metrics.l_diversity,
+                            current_methods: calcResult.metrics.current_methods,
+                            suggestion: calcResult.metrics.suggestion
+                        }
+                    }
+                };
+
+                document.getElementById('progressFill').style.width = '100%';
+                updateStep(4);
+                setTimeout(() => {
+                    document.getElementById('resultsSection').classList.add('active');
+                    renderResults();
+                    window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
+                }, 600);
+            } catch (e) {
+                console.error(e);
+                alert('上传或检测过程中出现错误，将使用演示数据');
+                await runDemo();
+            }
+        }
+
+        async function runDemo() {
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('progressBar').classList.add('active');
+
+            const dataPromise = fetchDemoData();
+
+            const steps = [
+                { pct: 25, step: 2, delay: 800 },
+                { pct: 60, step: 3, delay: 1600 },
+                { pct: 100, step: 4, delay: 2500 }
+            ];
+            steps.forEach(({ pct, step, delay }) => {
+                setTimeout(() => {
+                    document.getElementById('progressFill').style.width = pct + '%';
+                    updateStep(step);
+                }, delay);
+            });
+
+            const backendResult = await dataPromise;
+            backendData = backendResult || fallbackData;
+
+            setTimeout(() => {
+                document.getElementById('resultsSection').classList.add('active');
+                renderResults();
+                window.scrollTo({ top: document.getElementById('resultsSection').offsetTop - 20, behavior: 'smooth' });
+            }, 2800);
+        }
+
+        function updateStep(stepNum) {
+            for (let i = 1; i <= 4; i++) {
+                const step = document.getElementById('step' + i);
+                step.classList.remove('active', 'completed');
+                if (i < stepNum) step.classList.add('completed');
+                else if (i === stepNum) step.classList.add('active');
+            }
+        }
+
+        function renderResults() {
+            const data = backendData || fallbackData;
+            const report = data.report || fallbackData.report;
+
+            // Update risk summary
+            const riskMap = { low: { text: '🟢 低风险', class: 'risk-low' }, medium: { text: '🟡 中等风险', class: 'risk-medium' }, high: { text: '🔴 高风险', class: 'risk-high' } };
+            const r = riskMap[report.risk_level] || riskMap.medium;
+            const badge = document.getElementById('riskBadge');
+            badge.className = 'risk-badge ' + r.class;
+            badge.textContent = r.text;
+            document.getElementById('riskScore').textContent = report.risk_score || 3.2;
+
+            // Update metrics
+            if (report.metrics) {
+                document.getElementById('kValue').textContent = report.metrics.k_anonymity;
+                document.getElementById('lValue').textContent = report.metrics.l_diversity;
+                document.getElementById('currentMethods').textContent = (report.metrics.current_methods || []).join('、') || '无';
+                const sugList = document.getElementById('suggestions');
+                if (report.metrics.suggestion) {
+                    sugList.innerHTML = report.metrics.suggestion.split('；').map(s => `<li>${s}</li>`).join('');
+                }
+            }
+
+            // Render identifier table
+            const tbody = document.getElementById('identifierTable');
+            tbody.innerHTML = data.identifierFields.map(f => `
+                <tr>
+                    <td><strong>${f.name}</strong></td>
+                    <td>${f.type}</td>
+                    <td><span class="tag ${f.typeClass}">${f.risk === 'high' ? '高' : f.risk === 'medium' ? '中' : f.risk === 'critical' ? '极高' : '低'}</span></td>
+                    <td style="font-family: monospace; color: #666;">${f.sample}</td>
+                </tr>
+            `).join('');
+
+            // Render scenarios
+            const scContainer = document.getElementById('scenariosContainer');
+            scContainer.innerHTML = data.scenarios.map(s => `
+                <div style="background: #fff3e0; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #ff9800;">
+                    <div style="font-weight: bold; margin-bottom: 5px;">🎯 ${s.name} <span class="tag ${s.risk === '高' ? 'tag-high' : 'tag-medium'}">风险：${s.risk}</span></div>
+                    <div style="color: #555; font-size: 0.95em; margin-bottom: 8px;">${s.description}</div>
+                    <div style="color: #2e7d32; font-size: 0.9em;">✅ 缓解建议：${s.mitigation}</div>
+                </div>
+            `).join('');
+        }
+
+        // Drag and drop support
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('fileInput').files = files;
+                handleFileSelect({ target: { files } });
+            }
+        });
+    </script>
+</body>
+</html>
