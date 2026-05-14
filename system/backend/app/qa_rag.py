@@ -85,6 +85,15 @@ class QARag:
     def preset_questions(self) -> List[str]:
         return list(PRESET_QUESTIONS)
 
+    def rebuild(self) -> None:
+        """重新加载法规文件并重建 BM25 索引"""
+        self.laws = _load_laws()
+        self.corpus = [
+            _tokenize(law["text"] + " " + law.get("summary", "") + " " + " ".join(law.get("topics", [])))
+            for law in self.laws
+        ]
+        self.bm25 = BM25Okapi(self.corpus)
+
     def _llm_answer(self, question: str, hits: List[Dict], api_key: str) -> str:
         from openai import OpenAI
 

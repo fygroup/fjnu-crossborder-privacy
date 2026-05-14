@@ -438,7 +438,7 @@
             <div class="card text-center">
                 <h2 style="margin-bottom: 20px;">📄 合规报告</h2>
                 <p style="color: #666; margin-bottom: 20px;">报告编号：FJNU-20260512-001 | 有效期：90天</p>
-                <button class="btn btn-primary" onclick="alert('报告下载功能演示：将生成带福建师范大学标识的PDF报告')">下载 PDF 报告</button>
+                <button id="downloadPdfBtn" class="btn btn-primary">📥 下载 PDF 报告</button>
                 <button class="btn btn-secondary" onclick="location.reload()">重新检测</button>
                 <div class="mt-20" style="font-size: 0.8em; color: #999;">
                     免责声明：本报告由福建师范大学法学部×网络空间安全学院联合研制的自动化工具生成，仅供参考，不构成正式法律意见。
@@ -872,6 +872,37 @@
           if (e.key === 'Enter') askQA();
         });
         loadQAPresets();
+
+        document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
+          if (!backendData) { alert('请先上传文件并完成检测'); return; }
+          const btn = document.getElementById('downloadPdfBtn');
+          btn.disabled = true; btn.textContent = '生成中...';
+          try {
+            const resp = await fetch(`${API_BASE}/report/generate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+              body: JSON.stringify({ task_id: backendData.task_id, payload: backendData }),
+            });
+            if (!resp.ok) throw new Error(await resp.text());
+            const { report_id, size_kb } = await resp.json();
+
+            // 触发下载
+            const dl = await fetch(`${API_BASE}/report/download/${report_id}.pdf`,
+              { headers: { 'X-API-Key': API_KEY } });
+            const blob = await dl.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `合规报告_${report_id}.pdf`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            btn.textContent = `✅ 已下载 (${size_kb}KB)`;
+            setTimeout(() => { btn.textContent = '📥 下载 PDF 报告'; btn.disabled = false; }, 3000);
+          } catch (e) {
+            btn.textContent = '❌ 失败,点击重试';
+            btn.disabled = false;
+            alert('PDF 生成失败: ' + e.message);
+          }
+        });
 
         function showDeidPanel(identifiers) {
           document.getElementById('deidCard').style.display = 'block';

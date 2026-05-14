@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>知识库管理后台 - 闽台跨境电商合规工具</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Segoe UI', 'Microsoft YaHei', sans-serif; background:#f5f7fa; color:#333; }
+    .container { max-width:1200px; margin:0 auto; padding:20px; }
+    header { background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:#fff; padding:30px 20px; border-radius:12px; margin-bottom:20px; }
+    header h1 { font-size:1.6em; }
+    header p { opacity:.9; margin-top:6px; font-size:.9em; }
+    .card { background:#fff; border-radius:12px; padding:24px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+    .card h2 { font-size:1.15em; margin-bottom:16px; color:#444; }
+    .stats { display:flex; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
+    .stat-item { background:#f0f4ff; padding:12px 20px; border-radius:8px; flex:1; min-width:140px; }
+    .stat-item b { display:block; font-size:1.4em; color:#667eea; }
+    .stat-item span { font-size:.85em; color:#666; }
+    .btn { display:inline-block; padding:8px 18px; border-radius:6px; border:none; font-size:.9em; cursor:pointer; transition:.2s; }
+    .btn-primary { background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; }
+    .btn-primary:hover { opacity:.9; }
+    .btn-danger { background:#e53935; color:#fff; }
+    .btn-danger:hover { background:#c62828; }
+    .btn-success { background:#43a047; color:#fff; }
+    .btn-success:hover { background:#2e7d32; }
+    .btn-sm { padding:4px 12px; font-size:.8em; }
+    .upload-area { border:2px dashed #ccc; border-radius:8px; padding:30px; text-align:center; cursor:pointer; transition:.2s; }
+    .upload-area:hover { border-color:#667eea; background:#f8f9ff; }
+    .upload-area.dragover { border-color:#667eea; background:#e8ebff; }
+    input[type=file] { display:none; }
+    .hint { color:#888; font-size:.85em; margin-top:8px; }
+    table { width:100%; border-collapse:collapse; font-size:.9em; }
+    th, td { padding:10px 12px; text-align:left; border-bottom:1px solid #eee; }
+    th { background:#f8f9fa; font-weight:600; color:#555; font-size:.85em; }
+    tr:hover { background:#fafbfc; }
+    .tag { display:inline-block; background:#e3f2fd; color:#1565c0; padding:2px 8px; border-radius:4px; font-size:.75em; margin-right:4px; }
+    .pagination { display:flex; justify-content:center; gap:8px; margin-top:16px; align-items:center; }
+    .pagination button { padding:6px 14px; border:1px solid #ddd; background:#fff; border-radius:4px; cursor:pointer; }
+    .pagination button:disabled { opacity:.5; cursor:not-allowed; }
+    .pagination .active { background:#667eea; color:#fff; border-color:#667eea; }
+    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; justify-content:center; align-items:center; z-index:100; }
+    .modal-overlay.show { display:flex; }
+    .modal { background:#fff; border-radius:12px; width:90%; max-width:600px; max-height:90vh; overflow:auto; padding:24px; }
+    .modal h3 { margin-bottom:16px; }
+    .form-group { margin-bottom:12px; }
+    .form-group label { display:block; font-size:.85em; color:#555; margin-bottom:4px; }
+    .form-group input, .form-group textarea, .form-group select { width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:6px; font-size:.9em; font-family:inherit; }
+    .form-group textarea { min-height:80px; resize:vertical; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    .alert { padding:10px 14px; border-radius:6px; margin-bottom:12px; font-size:.85em; display:none; }
+    .alert.show { display:block; }
+    .alert-success { background:#e8f5e9; color:#2e7d32; }
+    .alert-error { background:#ffebee; color:#c62828; }
+    .text-ellipsis { max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .search-box { display:flex; gap:8px; margin-bottom:12px; }
+    .search-box input { flex:1; padding:8px 12px; border:1px solid #ddd; border-radius:6px; }
+    .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📚 法规知识库管理后台</h1>
+    <p>闽台跨境电商个人信息合规自检工具 | 支持 JSON / Excel / CSV / Markdown / Word / TXT 上传</p>
+  </header>
+
+  <div id="alertBox" class="alert"></div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat-item"><b id="statTotal">0</b><span>总条目</span></div>
+      <div class="stat-item"><b id="statMainland">0</b><span>大陆法规</span></div>
+      <div class="stat-item"><b id="statTaiwan">0</b><span>台湾法规</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📤 上传法规文件</h2>
+    <div class="upload-area" id="uploadArea">
+      <div style="font-size:2em;margin-bottom:8px">📎</div>
+      <div>点击或拖拽上传文件</div>
+      <div class="hint">支持 JSON / Excel(.xlsx) / CSV / Markdown / Word(.docx) / TXT</div>
+      <input type="file" id="fileInput" accept=".json,.xlsx,.xls,.csv,.md,.docx,.txt">
+    </div>
+    <div class="toolbar" style="margin-top:12px">
+      <button class="btn btn-success" onclick="exportKb()">⬇️ 导出 JSON</button>
+      <button class="btn btn-primary" onclick="rebuildIndex()">🔄 重建索引</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📋 知识库列表</h2>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索 ID / 法律 / 条文 / 正文..." oninput="onSearch()">
+      <button class="btn btn-primary" onclick="openAddModal()">➕ 新增条目</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>法律</th>
+          <th>条文</th>
+          <th>摘要</th>
+          <th>适用范围</th>
+          <th>标签</th>
+          <th style="width:120px">操作</th>
+        </tr>
+      </thead>
+      <tbody id="lawTable"></tbody>
+    </table>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">编辑条目</h3>
+    <div class="form-group">
+      <label>ID (唯一标识)</label>
+      <input type="text" id="editId" placeholder="如 PIPL-40">
+    </div>
+    <div class="form-group">
+      <label>法律名称</label>
+      <input type="text" id="editLaw" placeholder="如 中华人民共和国个人信息保护法">
+    </div>
+    <div class="form-group">
+      <label>条文</label>
+      <input type="text" id="editArticle" placeholder="如 第四十条">
+    </div>
+    <div class="form-group">
+      <label>正文</label>
+      <textarea id="editText" placeholder="法规完整正文..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>摘要</label>
+      <input type="text" id="editSummary" placeholder="一句话摘要">
+    </div>
+    <div class="form-group">
+      <label>主题标签 (逗号分隔)</label>
+      <input type="text" id="editTopics" placeholder="跨境传输,安全评估,标准合同">
+    </div>
+    <div class="form-group">
+      <label>适用范围</label>
+      <select id="editScope">
+        <option value="mainland">大陆</option>
+        <option value="taiwan">台湾</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>生效日期</label>
+      <input type="text" id="editDate" placeholder="如 2021-11-01">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()" style="background:#eee;color:#333">取消</button>
+      <button class="btn btn-primary" onclick="saveLaw()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = '/api/v1';
+// 优先从 URL 参数 ?key=xxx 读取，其次 localStorage，都没有才弹窗
+const urlParams = new URLSearchParams(window.location.search);
+const API_KEY = urlParams.get('key') || localStorage.getItem('admin_api_key') || 'demo_key_change_in_prod';
+if(API_KEY) localStorage.setItem('admin_api_key', API_KEY);
+
+let allLaws = [];
+let filteredLaws = [];
+let currentPage = 1;
+const PAGE_SIZE = 10;
+
+async function api(path, opts={}) {
+  const res = await fetch(API_BASE + path, {
+    headers: { 'X-API-Key': API_KEY, ...(opts.headers||{}) },
+    ...opts
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { detail: text }; }
+  if(!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+function showAlert(msg, type='success') {
+  const box = document.getElementById('alertBox');
+  box.textContent = msg;
+  box.className = 'alert show alert-' + type;
+  setTimeout(() => box.className = 'alert', 3000);
+}
+
+async function loadList() {
+  try {
+    const data = await api('/admin/kb/list?page=1&page_size=9999');
+    allLaws = data.items || [];
+    filteredLaws = [...allLaws];
+    updateStats();
+    renderPage(1);
+  } catch(e) {
+    showAlert('加载失败: ' + e.message, 'error');
+  }
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = allLaws.length;
+  document.getElementById('statMainland').textContent = allLaws.filter(l=>l.scope==='mainland').length;
+  document.getElementById('statTaiwan').textContent = allLaws.filter(l=>l.scope==='taiwan').length;
+}
+
+function onSearch() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  if(!q) { filteredLaws = [...allLaws]; }
+  else {
+    filteredLaws = allLaws.filter(l =>
+      (l.id||'').toLowerCase().includes(q) ||
+      (l.law||'').toLowerCase().includes(q) ||
+      (l.article||'').toLowerCase().includes(q) ||
+      (l.text||'').toLowerCase().includes(q)
+    );
+  }
+  renderPage(1);
+}
+
+function renderPage(page) {
+  currentPage = page;
+  const tbody = document.getElementById('lawTable');
+  const start = (page-1)*PAGE_SIZE;
+  const items = filteredLaws.slice(start, start+PAGE_SIZE);
+  tbody.innerHTML = items.map(l => `
+    <tr>
+      <td><b>${esc(l.id)}</b></td>
+      <td>${esc(l.law)}</td>
+      <td>${esc(l.article)}</td>
+      <td class="text-ellipsis" title="${esc(l.summary)}">${esc(l.summary)}</td>
+      <td>${l.scope==='taiwan'?'台湾':'大陆'}</td>
+      <td>${(l.topics||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</td>
+      <td>
+        <button class="btn btn-sm btn-primary" onclick='editLaw(${JSON.stringify(l).replace(/'/g,"&#39;")})'>编辑</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteLaw('${esc(l.id)}')">删除</button>
+      </td>
+    </tr>
+  `).join('');
+  renderPagination();
+}
+
+function renderPagination() {
+  const totalPages = Math.ceil(filteredLaws.length / PAGE_SIZE) || 1;
+  const box = document.getElementById('pagination');
+  let html = `<button ${currentPage===1?'disabled':''} onclick="renderPage(${currentPage-1})">上一页</button>`;
+  for(let i=1;i<=totalPages;i++) {
+    if(i===1 || i===totalPages || Math.abs(i-currentPage)<=1) {
+      html += `<button class="${i===currentPage?'active':''}" onclick="renderPage(${i})">${i}</button>`;
+    } else if(Math.abs(i-currentPage)===2) {
+      html += `<span style="padding:4px">...</span>`;
+    }
+  }
+  html += `<button ${currentPage===totalPages?'disabled':''} onclick="renderPage(${currentPage+1})">下一页</button>`;
+  box.innerHTML = html;
+}
+
+function esc(s) { return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// 上传
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+uploadArea.onclick = () => fileInput.click();
+uploadArea.ondragover = e => { e.preventDefault(); uploadArea.classList.add('dragover'); };
+uploadArea.ondragleave = () => uploadArea.classList.remove('dragover');
+uploadArea.ondrop = e => {
+  e.preventDefault(); uploadArea.classList.remove('dragover');
+  if(e.dataTransfer.files.length) doUpload(e.dataTransfer.files[0]);
+};
+fileInput.onchange = () => { if(fileInput.files.length) doUpload(fileInput.files[0]); };
+
+async function doUpload(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const data = await api('/admin/kb/upload', { method:'POST', body: fd });
+    showAlert(`上传成功: 解析${data.parsed}条, 有效${data.valid}条, 新增${data.added}条, 更新${data.updated}条`);
+    loadList();
+  } catch(e) {
+    showAlert('上传失败: ' + e.message, 'error');
+  }
+}
+
+// 编辑
+let editingId = null;
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = '新增条目';
+  ['Id','Law','Article','Text','Summary','Topics','Date'].forEach(k => document.getElementById('edit'+k).value = '');
+  document.getElementById('editScope').value = 'mainland';
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function editLaw(l) {
+  editingId = l.id;
+  document.getElementById('modalTitle').textContent = '编辑条目';
+  document.getElementById('editId').value = l.id||'';
+  document.getElementById('editLaw').value = l.law||'';
+  document.getElementById('editArticle').value = l.article||'';
+  document.getElementById('editText').value = l.text||'';
+  document.getElementById('editSummary').value = l.summary||'';
+  document.getElementById('editTopics').value = (l.topics||[]).join(', ');
+  document.getElementById('editScope').value = l.scope||'mainland';
+  document.getElementById('editDate').value = l.effective_date||'';
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('show'); }
+
+async function saveLaw() {
+  const payload = {
+    id: document.getElementById('editId').value.trim(),
+    law: document.getElementById('editLaw').value.trim(),
+    article: document.getElementById('editArticle').value.trim(),
+    text: document.getElementById('editText').value.trim(),
+    summary: document.getElementById('editSummary').value.trim(),
+    topics: document.getElementById('editTopics').value.split(',').map(s=>s.trim()).filter(Boolean),
+    scope: document.getElementById('editScope').value,
+    effective_date: document.getElementById('editDate').value.trim(),
+  };
+  if(!payload.id || !payload.text) { showAlert('ID 和正文不能为空', 'error'); return; }
+  try {
+    if(editingId) {
+      await api('/admin/kb/' + editingId, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      showAlert('更新成功');
+    } else {
+      await api('/admin/kb/create', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      showAlert('新增成功');
+    }
+    closeModal();
+    loadList();
+  } catch(e) {
+    showAlert('保存失败: ' + e.message, 'error');
+  }
+}
+
+async function deleteLaw(id) {
+  if(!confirm('确定删除 ' + id + ' ?')) return;
+  try {
+    await api('/admin/kb/' + id, { method:'DELETE' });
+    showAlert('删除成功');
+    loadList();
+  } catch(e) {
+    showAlert('删除失败: ' + e.message, 'error');
+  }
+}
+
+async function rebuildIndex() {
+  try {
+    const data = await api('/admin/kb/rebuild', { method:'POST' });
+    showAlert('索引重建成功，共 ' + data.total_laws + ' 条法规');
+  } catch(e) {
+    showAlert('重建失败: ' + e.message, 'error');
+  }
+}
+
+async function exportKb() {
+  try {
+    const res = await fetch(API_BASE + '/admin/kb/export', { headers:{'X-API-Key':API_KEY} });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'laws_export_' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showAlert('导出成功');
+  } catch(e) {
+    showAlert('导出失败: ' + e.message, 'error');
+  }
+}
+
+loadList();
+</script>
+</body>
+</html>

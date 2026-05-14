@@ -17,7 +17,7 @@ from fastapi import (
     BackgroundTasks, FastAPI, File, Header, HTTPException, Request, UploadFile
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .address_parser import AddressParser
@@ -453,6 +453,93 @@ async def report_download(filename: str, x_api_key: Optional[str] = Header(None)
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="报告已过期或不存在")
     return FileResponse(path, filename=safe, media_type="application/pdf")
+
+
+# ============ 6. 知识库管理后台 ============
+from .admin_kb import KnowledgeBaseManager
+
+_kb_mgr = KnowledgeBaseManager()
+
+
+class LawItem(BaseModel):
+    id: str
+    law: str = ""
+    article: str = ""
+    text: str
+    summary: str = ""
+    topics: List[str] = []
+    scope: str = "mainland"
+    effective_date: str = ""
+
+
+@app.get("/api/v1/admin/kb/list")
+async def kb_list(page: int = 1, page_size: int = 20, x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    return _kb_mgr.list_all(page=page, page_size=page_size)
+
+
+@app.get("/api/v1/admin/kb/{law_id}")
+async def kb_get(law_id: str, x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    item = _kb_mgr.get(law_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="条目不存在")
+    return item
+
+
+@app.post("/api/v1/admin/kb/create")
+async def kb_create(item: LawItem, x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    created = _kb_mgr.create(item.model_dump())
+    qa_rag.rebuild()
+    return created
+
+
+@app.post("/api/v1/admin/kb/upload")
+async def kb_upload(file: UploadFile = File(...), x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    result = _kb_mgr.upload_file(file)
+    # 重建 BM25 索引
+    qa_rag.rebuild()
+    return result
+
+
+@app.put("/api/v1/admin/kb/{law_id}")
+async def kb_update(law_id: str, item: LawItem, x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    updated = _kb_mgr.update(law_id, item.model_dump())
+    if not updated:
+        raise HTTPException(status_code=404, detail="条目不存在")
+    qa_rag.rebuild()
+    return updated
+
+
+@app.delete("/api/v1/admin/kb/{law_id}")
+async def kb_delete(law_id: str, x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    ok = _kb_mgr.delete(law_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="条目不存在")
+    qa_rag.rebuild()
+    return {"deleted": True, "id": law_id}
+
+
+@app.post("/api/v1/admin/kb/rebuild")
+async def kb_rebuild(x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    qa_rag.rebuild()
+    return {"rebuilt": True, "total_laws": len(qa_rag.laws)}
+
+
+@app.get("/api/v1/admin/kb/export")
+async def kb_export(x_api_key: Optional[str] = Header(None)):
+    _verify(x_api_key)
+    data = _kb_mgr.export()
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=laws_export.json"},
+    )
 
 
 # ============ 兼容旧 demo 接口(保留前端兼容) ============
