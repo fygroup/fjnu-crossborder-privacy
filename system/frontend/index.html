@@ -391,6 +391,10 @@
                         </tr>
                     </tbody>
                 </table>
+                <div id="legalDifferences" class="mt-20" style="background: #f8f9ff; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea; display: none;">
+                    <strong>🌏 两岸法规差异要点</strong>
+                    <ul id="legalDifferencesList" class="action-list" style="margin-top: 8px;"></ul>
+                </div>
                 <div class="mt-20" style="background: #e3f2fd; padding: 15px; border-radius: 8px; border-left: 4px solid #2196f3;">
                     <strong>📝 操作建议：</strong>当前场景数据量较小（<1万人），去标识化达标后可采用"标准合同备案"路径，无需申请安全评估。建议同时向台湾接收方确认其数据安全措施符合台湾个资法要求。
                 </div>
@@ -788,6 +792,19 @@
                 if (actions.length > 0) {
                     nlActions.innerHTML = '<strong>建议处置：</strong><ul class="action-list">' +
                         actions.map(a => `<li>${a}</li>`).join('') + '</ul>';
+                }
+            }
+
+            // Legal analysis differences
+            const diffs = data.legal_analysis && data.legal_analysis.differences ? data.legal_analysis.differences : [];
+            const diffCard = document.getElementById('legalDifferences');
+            const diffList = document.getElementById('legalDifferencesList');
+            if (diffCard && diffList) {
+                if (diffs.length > 0) {
+                    diffList.innerHTML = diffs.map(d => `<li>${d}</li>`).join('');
+                    diffCard.style.display = 'block';
+                } else {
+                    diffCard.style.display = 'none';
                 }
             }
         }
