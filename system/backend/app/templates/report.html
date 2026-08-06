@@ -36,6 +36,23 @@
 <body>
 
 {% set risk_text_map = {'low':'低', 'medium':'中', 'high':'高', 'critical':'极高'} %}
+{% set semantic_text_map = {
+  'phone':'可直接定位到买家',
+  'id_card':'敏感个人隐私',
+  'email':'可直接定位到买家',
+  'name':'可直接定位到买家',
+  'address':'配合其他信息可定位到买家',
+  'datetime':'配合其他信息可定位到买家',
+  'time':'配合其他信息可定位到买家',
+  'order_id':'普通订单信息',
+  'amount':'普通订单信息',
+  'product':'普通订单信息',
+  'unknown':'普通订单信息',
+  'direct':'可直接定位到买家',
+  'quasi':'配合其他信息可定位到买家',
+  'sensitive':'敏感个人隐私',
+  'non_sensitive':'普通订单信息'
+} %}
 
 <div class="footer">
   闽台跨境电商个人信息合规自检工具 · 福建师范大学 法学院 / 网络空间安全学院 · 第 <span class="page"></span> 页
@@ -69,23 +86,24 @@
 
 <h2>三、标识符识别结果</h2>
 <table>
-  <tr><th>订单里的字段</th><th>属于哪种信息</th><th>泄露风险</th><th>示例</th></tr>
+  <tr><th>订单里的字段</th><th>这个字段会不会暴露买家身份</th><th>泄露风险</th><th>示例</th></tr>
 {% for f in identifiers %}
   <tr>
     <td>{{ f.field_name }}</td>
-    <td>{{ f.semantic }}</td>
+    <td>{{ semantic_text_map.get(f.semantic, f.semantic) }}</td>
     <td><span class="badge {{ f.risk_level }}">{{ risk_text_map.get(f.risk_level, f.risk_level) }}</span></td>
     <td>{{ f.sample }}</td>
   </tr>
 {% endfor %}
 </table>
 
-<h2>四、去标识化检测明细</h2>
+<h2>四、个人信息保护程度</h2>
+<p style="color:#666;font-size:0.95em;">这一节检查：即使对敏感字段做了掩码、泛化，别人还能不能通过订单组合反推出具体 buyer。</p>
 <table>
   <tr><th>指标</th><th>当前值</th><th>合规阈值</th><th>评估</th></tr>
-  <tr><td>身份混淆度（k-匿名值）</td><td>{{ metrics.k_anonymity }}</td><td>≥5</td>
+  <tr><td>同样信息能对应多少买家（k-匿名值）</td><td>{{ metrics.k_anonymity }}</td><td>≥5</td>
       <td>{{ "✅ 达标" if metrics.k_anonymity >= 5 else "❌ 不足" }}</td></tr>
-  <tr><td>订单区分度（l-多样性）</td><td>{{ "%.2f"|format(metrics.l_diversity) }}</td><td>≥2</td>
+  <tr><td>同一群买家订单差异（l-多样性）</td><td>{{ "%.2f"|format(metrics.l_diversity) }}</td><td>≥2</td>
       <td>{{ "✅ 达标" if metrics.l_diversity >= 2 else "❌ 不足" }}</td></tr>
 </table>
 <p><strong>当前已识别的脱敏手段:</strong>{{ metrics.current_methods|join("、") or "无" }}</p>

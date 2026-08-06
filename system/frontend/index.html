@@ -300,7 +300,7 @@
                     <thead>
                         <tr>
                             <th>订单里的字段</th>
-                            <th>属于哪种信息</th>
+                            <th>这个字段会不会暴露买家身份</th>
                             <th>泄露风险</th>
                             <th>示例</th>
                         </tr>
@@ -313,18 +313,21 @@
 
             <!-- De-identification Metrics -->
             <div class="card">
-                <h2 style="margin-bottom: 15px;">🛡️ 去标识化检测</h2>
+                <h2 style="margin-bottom: 15px;">🛡️ 个人信息保护程度</h2>
+                <p style="color:#666;font-size:0.9em;margin-bottom:15px;">
+                    这一节检查：即使对敏感字段做了掩码、泛化，别人还能不能通过订单组合反推出具体 buyer。
+                </p>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
                     <div class="metric-card">
                         <div class="metric-value" id="kValue">3</div>
-                        <div class="metric-label">身份混淆度</div>
-                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">数值越大，越难从订单组合中定位到具体买家</div>
+                        <div class="metric-label">同样信息能对应多少买家</div>
+                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">比如相同姓名+手机号+地址，至少出现在多少订单里。人数越多，越难定位到具体某个人。</div>
                         <div class="metric-status status-fail" id="kStatus">❌ 建议 ≥ 5</div>
                     </div>
                     <div class="metric-card">
                         <div class="metric-value" id="lValue">2.1</div>
-                        <div class="metric-label">订单区分度</div>
-                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">数值越大，相同身份组合下的订单差异越丰富</div>
+                        <div class="metric-label">同一群买家订单差异</div>
+                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">同一批能识别出来的人，他们买的商品、金额等差别大不大。差别越大，越难被精准关联。</div>
                         <div class="metric-status status-pass" id="lStatus">✅ 达标</div>
                     </div>
                 </div>
@@ -546,14 +549,14 @@
                 risk_score: 3.2,
                 plain_summary: '检测到4个敏感字段，去标识化基本合格但k-匿名值不足。建议将收货地址泛化至市级后再传输数据。',
                 identifiers: [
-                    { field_name: '收件人姓名', field_type: 'direct', semantic: '直接标识符', confidence: 0.95, sample: '王**', risk_level: 'high' },
-                    { field_name: '手机号', field_type: 'direct', semantic: '直接标识符', confidence: 0.95, sample: '138****8888', risk_level: 'high' },
-                    { field_name: '收货地址', field_type: 'quasi', semantic: '准标识符', confidence: 0.9, sample: '福建省福州市鼓楼区...', risk_level: 'medium' },
-                    { field_name: '身份证号', field_type: 'sensitive', semantic: '敏感个人信息', confidence: 0.99, sample: '350102********1234', risk_level: 'critical' },
-                    { field_name: '订单号', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: 'TB20240512001', risk_level: 'low' },
-                    { field_name: '商品名称', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: '高山乌龙茶', risk_level: 'low' },
-                    { field_name: '支付金额', field_type: 'non_sensitive', semantic: '非敏感', confidence: 0.9, sample: '299.00', risk_level: 'low' },
-                    { field_name: '下单时间', field_type: 'quasi', semantic: '准标识符', confidence: 0.85, sample: '2024-05-12 10:30', risk_level: 'medium' }
+                    { field_name: '收件人姓名', field_type: 'direct', semantic: '可直接定位到买家', confidence: 0.95, sample: '王**', risk_level: 'high' },
+                    { field_name: '手机号', field_type: 'direct', semantic: '可直接定位到买家', confidence: 0.95, sample: '138****8888', risk_level: 'high' },
+                    { field_name: '收货地址', field_type: 'quasi', semantic: '配合其他信息可定位到买家', confidence: 0.9, sample: '福建省福州市鼓楼区...', risk_level: 'medium' },
+                    { field_name: '身份证号', field_type: 'sensitive', semantic: '敏感个人隐私', confidence: 0.99, sample: '350102********1234', risk_level: 'critical' },
+                    { field_name: '订单号', field_type: 'non_sensitive', semantic: '普通订单信息', confidence: 0.9, sample: 'TB20240512001', risk_level: 'low' },
+                    { field_name: '商品名称', field_type: 'non_sensitive', semantic: '普通订单信息', confidence: 0.9, sample: '高山乌龙茶', risk_level: 'low' },
+                    { field_name: '支付金额', field_type: 'non_sensitive', semantic: '普通订单信息', confidence: 0.9, sample: '299.00', risk_level: 'low' },
+                    { field_name: '下单时间', field_type: 'quasi', semantic: '配合其他信息可定位到买家', confidence: 0.85, sample: '2024-05-12 10:30', risk_level: 'medium' }
                 ],
                 metrics: {
                     k_anonymity: 3,
@@ -671,9 +674,30 @@
         }
 
         function semanticToText(t) {
-            if (!t) return '非敏感';
-            const map = { direct: '直接标识符', quasi: '准标识符', sensitive: '敏感个人信息', non_sensitive: '非敏感' };
-            return map[t] || t;
+            if (!t) return '普通订单信息';
+            // 后端返回的 semantic 可能是英文，先映射成中文类型
+            const semanticMap = {
+                phone: '可直接定位到买家',
+                id_card: '敏感个人隐私',
+                email: '可直接定位到买家',
+                name: '可直接定位到买家',
+                address: '配合其他信息可定位到买家',
+                datetime: '配合其他信息可定位到买家',
+                time: '配合其他信息可定位到买家',
+                order_id: '普通订单信息',
+                amount: '普通订单信息',
+                product: '普通订单信息',
+                unknown: '普通订单信息'
+            };
+            if (semanticMap[t]) return semanticMap[t];
+            // 兼容 field_type
+            const typeMap = {
+                direct: '可直接定位到买家',
+                quasi: '配合其他信息可定位到买家',
+                sensitive: '敏感个人隐私',
+                non_sensitive: '普通订单信息'
+            };
+            return typeMap[t] || t;
         }
 
         function riskTagClass(risk) {
