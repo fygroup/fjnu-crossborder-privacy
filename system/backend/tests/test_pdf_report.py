@@ -44,7 +44,15 @@ def _sample_payload():
             {"name": "地址", "description": "test", "affected_rows": 5,
              "risk": "medium", "mitigation": "泛化"},
         ],
-        "legal_analysis": {"mainland": "PIPL 第38条…", "taiwan": "个资法第21条…"},
+        "legal_analysis": {
+            "mainland": "PIPL 第38条…",
+            "taiwan": "个资法第21条…",
+            "differences": [
+                "大陆要求通过安全评估、标准合同备案或专业认证三选一的事前路径。",
+                "台湾侧重法定事由或当事人同意，必要时需主管机关许可。",
+                "电商订单履约两岸均认可为合同所必需，但大陆还要求完成标准合同备案。",
+            ],
+        },
         "negative_list": {
             "status": "条件项",
             "hit_rules": [{"id": "NL-012", "category": "提示项",

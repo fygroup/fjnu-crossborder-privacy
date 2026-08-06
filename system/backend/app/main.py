@@ -225,6 +225,10 @@ async def calculate(
     has_id_card = any(d.semantic == "id_card" for d in detections)
     risk_level, risk_text, summary = _assess(k, l, has_id_card, nl_result)
 
+    # 法规适用分析
+    citations = qa_rag.retrieve(summary or "跨境传输个人信息", top_k=5)
+    legal_analysis = qa_rag._compare(citations)
+
     # 保存上传缓存,5 分钟自动清理
     file_path = os.path.join(RAMDISK_UPLOADS, f"{task_id}.csv")
     df.to_csv(file_path, index=False, encoding="utf-8-sig")
@@ -252,6 +256,7 @@ async def calculate(
         "risk_level_text": risk_text,
         "risk_score": _risk_score(k, l, has_id_card, nl_result),
         "plain_summary": summary,
+        "legal_analysis": legal_analysis,
         "processing_time_ms": elapsed,
     }
 
