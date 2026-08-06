@@ -69,15 +69,13 @@
 
 <h2>三、标识符识别结果</h2>
 <table>
-  <tr><th>字段</th><th>类型</th><th>语义</th><th>置信度</th><th>样本</th><th>风险</th></tr>
+  <tr><th>订单里的字段</th><th>属于哪种信息</th><th>泄露风险</th><th>示例</th></tr>
 {% for f in identifiers %}
   <tr>
     <td>{{ f.field_name }}</td>
-    <td>{{ f.field_type }}</td>
     <td>{{ f.semantic }}</td>
-    <td>{{ "%.0f"|format(f.confidence * 100) }}%</td>
-    <td>{{ f.sample }}</td>
     <td><span class="badge {{ f.risk_level }}">{{ risk_text_map.get(f.risk_level, f.risk_level) }}</span></td>
+    <td>{{ f.sample }}</td>
   </tr>
 {% endfor %}
 </table>
@@ -85,12 +83,12 @@
 <h2>四、去标识化检测明细</h2>
 <table>
   <tr><th>指标</th><th>当前值</th><th>合规阈值</th><th>评估</th></tr>
-  <tr><td>k-匿名值</td><td>{{ metrics.k_anonymity }}</td><td>≥5</td>
+  <tr><td>身份混淆度（k-匿名值）</td><td>{{ metrics.k_anonymity }}</td><td>≥5</td>
       <td>{{ "✅ 达标" if metrics.k_anonymity >= 5 else "❌ 不足" }}</td></tr>
-  <tr><td>l-多样性</td><td>{{ "%.2f"|format(metrics.l_diversity) }}</td><td>≥2</td>
+  <tr><td>订单区分度（l-多样性）</td><td>{{ "%.2f"|format(metrics.l_diversity) }}</td><td>≥2</td>
       <td>{{ "✅ 达标" if metrics.l_diversity >= 2 else "❌ 不足" }}</td></tr>
 </table>
-<p>已识别处理方法:{{ metrics.current_methods|join("、") or "无" }}</p>
+<p><strong>当前已识别的脱敏手段:</strong>{{ metrics.current_methods|join("、") or "无" }}</p>
 <p><strong>优化建议:</strong>{{ metrics.suggestion }}</p>
 
 <h2>五、重识别风险场景</h2>
@@ -106,6 +104,14 @@
   <tr><th>大陆法规</th><th>台湾法规</th></tr>
   <tr><td>{{ legal_analysis.mainland or "—" }}</td><td>{{ legal_analysis.taiwan or "—" }}</td></tr>
 </table>
+{% if legal_analysis.differences %}
+<h3>两岸法规差异要点</h3>
+<ul>
+{% for d in legal_analysis.differences %}
+  <li>{{ d }}</li>
+{% endfor %}
+</ul>
+{% endif %}
 
 <h2>七、负面清单核验</h2>
 <p>核验结论:<span class="badge {{ 'high' if negative_list.status == '禁止项' else 'medium' if negative_list.status == '条件项' else 'low' }}">{{ negative_list.status }}</span></p>
