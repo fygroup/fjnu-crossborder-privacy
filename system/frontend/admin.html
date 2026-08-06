@@ -56,13 +56,36 @@
     .search-box { display:flex; gap:8px; margin-bottom:12px; }
     .search-box input { flex:1; padding:8px 12px; border:1px solid #ddd; border-radius:6px; }
     .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    .login-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .login-card { background:#fff; border-radius:16px; padding:40px; width:100%; max-width:400px; box-shadow:0 10px 40px rgba(0,0,0,.1); text-align:center; }
+    .login-card h2 { margin-bottom:8px; color:#1a5490; }
+    .login-card p { color:#888; font-size:0.9em; margin-bottom:20px; }
   </style>
 </head>
 <body>
-<div class="container">
+
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <h2>🔐 后台登录</h2>
+    <p>请输入知识库管理后台 API Key</p>
+    <div class="form-group" style="text-align:left;">
+      <label>API Key</label>
+      <input type="password" id="loginKey" placeholder="例如 demo_key_change_in_prod">
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()" style="width:100%;padding:10px;">登录</button>
+    <div id="loginError" style="color:#c62828;margin-top:12px;font-size:0.85em;display:none;"></div>
+  </div>
+</div>
+
+<div id="appContainer" class="container" style="display:none;">
   <header>
-    <h1>📚 法规知识库管理后台</h1>
-    <p>闽台跨境电商个人信息合规自检工具 | 支持 JSON / Excel / CSV / Markdown / Word / TXT 上传</p>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <h1>📚 法规知识库管理后台</h1>
+        <p>闽台跨境电商个人信息合规自检工具 | 支持 JSON / Excel / CSV / Markdown / Word / TXT 上传</p>
+      </div>
+      <button class="btn" onclick="logout()" style="background:rgba(255,255,255,0.2);color:#fff;">退出登录</button>
+    </div>
   </header>
 
   <div id="alertBox" class="alert"></div>
@@ -160,15 +183,92 @@
 
 <script>
 const API_BASE = '/api/v1';
-// 优先从 URL 参数 ?key=xxx 读取，其次 localStorage，都没有才弹窗
-const urlParams = new URLSearchParams(window.location.search);
-const API_KEY = urlParams.get('key') || localStorage.getItem('admin_api_key') || 'demo_key_change_in_prod';
-if(API_KEY) localStorage.setItem('admin_api_key', API_KEY);
-
+let API_KEY = '';
 let allLaws = [];
 let filteredLaws = [];
 let currentPage = 1;
 const PAGE_SIZE = 10;
+
+function getStoredKey() {
+  return localStorage.getItem('admin_api_key') || '';
+}
+
+function setStoredKey(key) {
+  if (key) localStorage.setItem('admin_api_key', key);
+  else localStorage.removeItem('admin_api_key');
+}
+
+async function testKey(key) {
+  const res = await fetch(API_BASE + '/admin/kb/list?page=1&page_size=1', {
+    headers: { 'X-API-Key': key }
+  });
+  return res.ok;
+}
+
+async function checkAuth() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const keyFromUrl = urlParams.get('key');
+  const storedKey = getStoredKey();
+  const candidate = keyFromUrl || storedKey;
+
+  if (candidate) {
+    const ok = await testKey(candidate);
+    if (ok) {
+      API_KEY = candidate;
+      setStoredKey(API_KEY);
+      showApp();
+      loadList();
+      return;
+    }
+  }
+  showLogin();
+}
+
+function showLogin() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('appContainer').style.display = 'none';
+  document.getElementById('loginError').style.display = 'none';
+  const input = document.getElementById('loginKey');
+  input.value = getStoredKey();
+  input.focus();
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
+}
+
+async function doLogin() {
+  const key = document.getElementById('loginKey').value.trim();
+  const errBox = document.getElementById('loginError');
+  if (!key) { errBox.textContent = '请输入 API Key'; errBox.style.display = 'block'; return; }
+  errBox.textContent = '验证中...'; errBox.style.color = '#667eea'; errBox.style.display = 'block';
+  try {
+    const ok = await testKey(key);
+    if (ok) {
+      API_KEY = key;
+      setStoredKey(API_KEY);
+      showApp();
+      loadList();
+    } else {
+      errBox.style.color = '#c62828';
+      errBox.textContent = 'API Key 错误，无法登录';
+    }
+  } catch(e) {
+    errBox.style.color = '#c62828';
+    errBox.textContent = '验证失败: ' + e.message;
+  }
+}
+
+document.getElementById('loginKey').addEventListener('keypress', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+function logout() {
+  API_KEY = '';
+  setStoredKey('');
+  showLogin();
+}
 
 async function api(path, opts={}) {
   const res = await fetch(API_BASE + path, {
@@ -371,7 +471,7 @@ async function exportKb() {
   }
 }
 
-loadList();
+checkAuth();
 </script>
 </body>
 </html>
