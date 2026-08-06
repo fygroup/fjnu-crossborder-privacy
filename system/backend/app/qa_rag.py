@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json
 import os
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import jieba
 from rank_bm25 import BM25Okapi
@@ -147,10 +147,43 @@ class QARag:
             "comparison": self._compare(hits),
         }
 
-    def _compare(self, hits: List[Dict]) -> Dict[str, str]:
+    def _compare(self, hits: List[Dict]) -> Dict[str, Any]:
         m = next((h for h in hits if h.get("scope") == "mainland"), None)
         t = next((h for h in hits if h.get("scope") == "taiwan"), None)
+        differences = self._derive_differences(hits)
         return {
             "mainland": f"《{m['law']}》{m['article']}:{m.get('summary', '')[:100]}" if m else "",
             "taiwan": f"《{t['law']}》{t['article']}:{t.get('summary', '')[:100]}" if t else "",
+            "differences": differences,
         }
+
+    def _derive_differences(self, hits: List[Dict]) -> List[str]:
+        """基于检索到的大陆/台湾法规，生成两岸差异要点。"""
+        mainland = [h for h in hits if h.get("scope") == "mainland"]
+        taiwan = [h for h in hits if h.get("scope") == "taiwan"]
+        if not mainland or not taiwan:
+            return []
+
+        mainland_text = " ".join(
+            f"{h.get('law', '')}{h.get('article', '')}{h.get('summary', '')}{' '.join(h.get('topics', []))}"
+            for h in mainland
+        )
+        taiwan_text = " ".join(
+            f"{h.get('law', '')}{h.get('article', '')}{h.get('summary', '')}{' '.join(h.get('topics', []))}"
+            for h in taiwan
+        )
+        combined = mainland_text + " " + taiwan_text
+
+        diffs = []
+        if "安全评估" in mainland_text or "标准合同" in mainland_text or "认证" in mainland_text:
+            diffs.append("大陆要求通过安全评估、标准合同备案或专业认证三选一的事前路径。")
+        if "法定事由" in taiwan_text or "同意" in taiwan_text or "当事人" in taiwan_text:
+            diffs.append("台湾侧重法定事由或当事人同意，必要时需主管机关许可。")
+        if "合同" in combined or "履约" in combined or "履行" in combined:
+            diffs.append("电商订单履约两岸均认可为合同所必需，但大陆还要求完成标准合同备案。")
+        if "敏感" in combined or "去标识" in combined or "安全措施" in combined:
+            diffs.append("两岸均要求对敏感个人信息采取更严格的保护措施，去标识化可降低合规门槛。")
+        if "处罚" in combined or "罚" in combined or "责任" in combined:
+            diffs.append("违法跨境传输在大陆与台湾均可能面临行政处罚及民事赔偿责任。")
+
+        return diffs[:5]
