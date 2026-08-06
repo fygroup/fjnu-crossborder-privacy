@@ -230,7 +230,7 @@
         <header>
             <h1>闽台跨境电商数据合规自检工具</h1>
             <p>专为中小跨境电商打造 · 3分钟完成个人信息跨境传输合规检测</p>
-            <div class="badge">福建师范大学 法学部 × 网络空间安全学院 联合研制</div>
+            <div class="badge">福建师范大学 法学院 × 网络空间安全学院 联合研制</div>
         </header>
 
         <!-- Step Indicator -->
@@ -440,15 +440,17 @@
                 <p style="color: #666; margin-bottom: 20px;">报告编号：FJNU-20260512-001 | 有效期：90天</p>
                 <button id="downloadPdfBtn" class="btn btn-primary">📥 下载 PDF 报告</button>
                 <button class="btn btn-secondary" onclick="location.reload()">重新检测</button>
+                <button class="btn btn-secondary" onclick="resetToUpload()">重新上传文件</button>
                 <div class="mt-20" style="font-size: 0.8em; color: #999;">
-                    免责声明：本报告由福建师范大学法学部×网络空间安全学院联合研制的自动化工具生成，仅供参考，不构成正式法律意见。
+                    免责声明：本报告由福建师范大学法学院×网络空间安全学院联合研制的自动化工具生成，仅供参考，不构成正式法律意见。
                 </div>
             </div>
         </div>
     </div>
 
     <footer>
-        <p>福建师范大学 法学部 / 网络空间安全学院 | 闽台法治研究中心</p>
+        <p>福建师范大学 法学院 / 网络空间安全学院 | 闽台法治研究中心</p>
+        <p style="margin-top: 5px; font-size: 0.8em;"><a href="http://47.120.27.174/admin.html" style="color: rgba(255,255,255,0.9); text-decoration: underline;">后台管理入口</a></p>
         <p style="margin-top: 5px; font-size: 0.8em;">本工具为学术研究辅助工具，旨在降低闽台中小跨境电商合规门槛</p>
     </footer>
 
@@ -583,6 +585,7 @@
         }
 
         async function handleFileUpload(file) {
+            window._lastUploadedFile = file;
             document.getElementById('uploadSection').style.display = 'none';
             document.getElementById('progressBar').classList.add('active');
             updateStep(2);
@@ -650,6 +653,16 @@
                 if (i < stepNum) step.classList.add('completed');
                 else if (i === stepNum) step.classList.add('active');
             }
+        }
+
+        function resetToUpload() {
+            document.getElementById('resultsSection').classList.remove('active');
+            document.getElementById('uploadSection').style.display = 'block';
+            document.getElementById('fileInput').value = '';
+            backendData = null;
+            window._lastUploadedFile = null;
+            updateStep(1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         function semanticToText(t) {
@@ -794,7 +807,20 @@
                 if (hits.length === 0) {
                     nlHits.innerHTML = '';
                 } else {
-                    nlHits.innerHTML = hits.map(h => `<li>${typeof h === 'string' ? h : (h.rule || h.name || JSON.stringify(h))}</li>`).join('');
+                    nlHits.innerHTML = hits.map(h => {
+                        if (typeof h === 'string') return `<li>${h}</li>`;
+                        const title = h.title || h.name || h.rule || '未命名规则';
+                        const category = h.category || '';
+                        const reason = h.matched_because || '';
+                        const action = h.action || '';
+                        const id = h.id || '';
+                        return `
+                            <li style="background:#fff3e0;">
+                                <div style="font-weight:bold;margin-bottom:4px;">${id ? '[' + id + '] ' : ''}${title} <span class="tag ${category === '禁止项' ? 'tag-critical' : 'tag-medium'}">${category}</span></div>
+                                ${reason ? '<div style="color:#555;margin-bottom:4px;">🔍 命中原因：' + reason + '</div>' : ''}
+                                ${action ? '<div style="color:#2e7d32;">✅ 建议处置：' + action + '</div>' : ''}
+                            </li>`;
+                    }).join('');
                 }
             }
             if (nlActions) {
