@@ -425,12 +425,6 @@
               </p>
             </div>
 
-            <!-- Plain Summary -->
-            <div class="card" id="summaryCard" style="display:none;">
-                <h2 style="margin-bottom: 15px;">📝 通俗解读</h2>
-                <div id="summaryBox" style="background: #f8f9ff; padding: 15px; border-radius: 8px; line-height: 1.7; color: #444; white-space: pre-wrap;"></div>
-            </div>
-
             <!-- Suggestion Box -->
             <div id="suggestionBox" style="display:none;"></div>
 
@@ -681,12 +675,8 @@
 
             const summaryText = data.plain_summary || '';
             const riskSummaryEl = document.getElementById('riskSummary');
-            if (riskSummaryEl && summaryText) riskSummaryEl.textContent = summaryText;
-            const summaryCard = document.getElementById('summaryCard');
-            const summaryBox = document.getElementById('summaryBox');
-            if (summaryBox && summaryText) {
-                summaryBox.textContent = summaryText;
-                if (summaryCard) summaryCard.style.display = 'block';
+            if (riskSummaryEl) {
+                riskSummaryEl.textContent = summaryText || '检测到敏感字段，建议根据下方详细结果进行去标识化处理后再传输。';
             }
 
             // Identifier table
