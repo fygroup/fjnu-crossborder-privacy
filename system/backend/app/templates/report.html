@@ -86,12 +86,12 @@
 
 <h2>三、标识符识别结果</h2>
 <table>
-  <tr><th>订单里的字段</th><th>这个字段会不会暴露买家身份</th><th>泄露风险</th><th>示例</th></tr>
+  <tr><th>订单里的字段</th><th>风险等级</th><th>风险说明</th><th>示例</th></tr>
 {% for f in identifiers %}
   <tr>
     <td>{{ f.field_name }}</td>
-    <td>{{ semantic_text_map.get(f.semantic, f.semantic) }}</td>
     <td><span class="badge {{ f.risk_level }}">{{ risk_text_map.get(f.risk_level, f.risk_level) }}</span></td>
+    <td>{{ semantic_text_map.get(f.semantic, f.semantic) }}</td>
     <td>{{ f.sample }}</td>
   </tr>
 {% endfor %}
@@ -107,7 +107,16 @@
       <td>{{ "✅ 达标" if metrics.l_diversity >= 2 else "❌ 不足" }}</td></tr>
 </table>
 <p><strong>当前已识别的脱敏手段:</strong>{{ metrics.current_methods|join("、") or "无" }}</p>
-<p><strong>优化建议:</strong>{{ metrics.suggestion }}</p>
+{% if metrics.suggestion %}
+<p><strong>优化建议:</strong></p>
+<ul>
+  {% for item in metrics.suggestion.split('；') %}
+    {% if item.strip() %}
+      <li>{{ item.strip() }}</li>
+    {% endif %}
+  {% endfor %}
+</ul>
+{% endif %}
 
 <h2>五、重识别风险场景</h2>
 {% for s in scenarios %}

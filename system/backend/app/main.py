@@ -1,5 +1,5 @@
 """闽台跨境电商个人信息合规自检工具 - FastAPI 后端
-福建师范大学 法学部 / 网络空间安全学院
+福建师范大学 法学院 / 网络空间安全学院
 """
 from __future__ import annotations
 import asyncio
@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from .address_parser import AddressParser
 from .deidentify import Deidentifier, Operation
-from .field_detector import FieldDetector, FieldType
+from .field_detector import FieldDetection, FieldDetector, FieldType
 from .file_cleanup import cleanup_loop
 from .negative_list import NegativeListEngine
 from .pdf_report import PdfReportGenerator
@@ -55,7 +55,7 @@ TASK_FILES: Dict[str, str] = {}
 
 app = FastAPI(
     title="闽台跨境电商合规安全计算服务",
-    description="福建师范大学 法学部 × 网络空间安全学院 联合研制",
+    description="福建师范大学 法学院 × 网络空间安全学院 联合研制",
     version="2.0.0",
 )
 app.add_middleware(
@@ -132,7 +132,7 @@ def _detect_col_role(detections, role: str) -> Optional[str]:
 def root():
     return {
         "project": "闽台跨境电商个人信息合规自检工具",
-        "institution": "福建师范大学 法学部 / 网络空间安全学院",
+        "institution": "福建师范大学 法学院 / 网络空间安全学院",
         "version": "2.0.0", "docs": "/docs",
     }
 
@@ -248,7 +248,7 @@ async def calculate(
             "k_anonymity": k,
             "l_diversity": round(l, 2),
             "current_methods": methods,
-            "suggestion": _suggestion(k, l, has_id_card),
+            "suggestion": _suggestion(detections),
         },
         "scenarios": scenarios,
         "negative_list": nl_result,
@@ -308,15 +308,29 @@ def _assess(k: int, l: float, has_id_card: bool, nl: Dict) -> tuple:
     return "high", "高风险", "去标识化效果不足,存在较高重识别风险,建议先按建议处理。"
 
 
-def _suggestion(k: int, l: float, has_id_card: bool) -> str:
-    sug = []
-    if has_id_card:
-        sug.append("身份证号建议使用不可逆哈希(SHA-256+salt)")
-    if k < 5:
-        sug.append(f"k={k},建议将地址泛化至市级")
-    if l < 2:
-        sug.append("l-多样性不足,建议商品类目泛化到大类")
-    return ";".join(sug) or "指标达标,无需额外处理。"
+def _suggestion(detections: List[FieldDetection]) -> str:
+    """根据实际检测到的字段，生成字段级优化建议，不提及 k/l 技术术语。"""
+    suggestions = []
+    seen = set()
+    for d in detections:
+        if d.field_name in seen:
+            continue
+        seen.add(d.field_name)
+        if d.semantic == "id_card":
+            suggestions.append(f"{d.field_name}：建议使用不可逆哈希（如 SHA-256）处理，原始身份证号不直接出境")
+        elif d.semantic == "phone":
+            suggestions.append(f"{d.field_name}：建议掩码处理，仅保留前3位与后4位，或使用令牌化替代真实手机号")
+        elif d.semantic == "email":
+            suggestions.append(f"{d.field_name}：建议对用户名部分掩码或哈希处理")
+        elif d.semantic == "name":
+            suggestions.append(f"{d.field_name}：建议掩码为姓氏+**或替换为匿名标识")
+        elif d.semantic == "address":
+            suggestions.append(f"{d.field_name}：建议泛化到省/市级，不保留街道、小区、门牌号")
+        elif d.semantic in ("datetime", "time"):
+            suggestions.append(f"{d.field_name}：建议泛化到日期或月份，不保留具体时分秒")
+    if not suggestions:
+        return "当前字段组合风险较低，按现有方式处理即可。"
+    return "；".join(suggestions)
 
 
 def _risk_score(k: int, l: float, has_id_card: bool, nl: Dict) -> float:

@@ -300,8 +300,8 @@
                     <thead>
                         <tr>
                             <th>订单里的字段</th>
-                            <th>这个字段会不会暴露买家身份</th>
-                            <th>泄露风险</th>
+                            <th>风险等级</th>
+                            <th>风险说明</th>
                             <th>示例</th>
                         </tr>
                     </thead>
@@ -562,7 +562,7 @@
                     k_anonymity: 3,
                     l_diversity: 2.1,
                     current_methods: ['掩码脱敏', '手机掩码'],
-                    suggestion: 'k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号；身份证号建议使用不可逆哈希处理'
+                    suggestion: '收货地址：建议泛化到省/市级，不保留街道、小区、门牌号；身份证号：建议使用不可逆哈希（如 SHA-256）处理，原始身份证号不直接出境；手机号：建议掩码处理，仅保留前3位与后4位，或使用令牌化替代真实手机号'
                 },
                 scenarios: [
                     { name: '地址+房产平台关联攻击', description: '攻击者通过收货地址中的小区名称，在房产交易或租房平台检索该小区住户信息，结合订单中的商品类型（如婴儿用品），推断出具体家庭身份。', affected_rows: 12, risk: '高', mitigation: '将地址泛化至市级，不保留区县以下信息。' },
@@ -747,8 +747,8 @@
                 return `
                     <tr>
                         <td><strong>${f.field_name}</strong></td>
-                        <td>${semantic}</td>
                         <td><span class="tag ${tagCls}">${riskText(f.risk_level)}</span></td>
+                        <td>${semantic}</td>
                         <td style="font-family: monospace; color: #666;">${sample}</td>
                     </tr>
                 `;
