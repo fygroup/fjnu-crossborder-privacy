@@ -62,7 +62,7 @@ NAME_HINTS = {
     "id_card": ["id_card", "id_no", "身份证", "身份证号", "身分證"],
     "email": ["email", "mail", "邮箱"],
     "address": ["address", "addr", "地址"],
-    "name": ["name", "姓名", "consignee", "收件人", "buyer"],
+    "name": ["name", "姓名", "consignee", "收件人", "buyer", "昵称"],
     "amount": ["amount", "price", "金额", "价格"],
     "datetime": ["time", "date", "时间", "日期"],
     "order_id": ["order", "订单号"],
@@ -78,17 +78,33 @@ class FieldDetector:
         col = series.dropna().astype(str)
         sample = col.head(SAMPLE_SIZE).tolist()
         first_value = sample[0] if sample else ""
+        lower_name = name.lower()
 
-        # 1) 按值匹配
+        # 1) 强字段名信号优先（尤其对敏感/身份类字段）
+        for semantic in ("id_card", "phone", "email", "address"):
+            hints = NAME_HINTS.get(semantic, [])
+            if any(h in lower_name for h in hints):
+                field_type, risk = SEMANTIC_TO_TYPE[semantic]
+                return FieldDetection(name, field_type, semantic, 0.6,
+                                      first_value, f"colname:{semantic}", risk)
+
+        # 2) 按值匹配：身份证号若被读成 float 会带 .0，先规范化
+        normalized = []
+        for v in sample:
+            v_strip = v.strip()
+            if re.match(r"^\d+\.0+$", v_strip):
+                v_strip = v_strip.split(".")[0]
+            normalized.append(v_strip)
+
         for semantic, regex in VALUE_PATTERNS.items():
-            matched = sum(1 for v in sample if regex.match(v.strip()))
+            matched = sum(1 for v in normalized if regex.match(v))
             if sample and matched / len(sample) >= MATCH_THRESHOLD:
                 field_type, risk = SEMANTIC_TO_TYPE[semantic]
                 return FieldDetection(name, field_type, semantic,
                                       round(matched / len(sample), 2),
                                       first_value, f"regex:{semantic}", risk)
 
-        # 2) 地址(关键词覆盖率)
+        # 3) 地址(关键词覆盖率)
         addr_hits = sum(
             1 for v in sample
             if sum(1 for kw in ADDRESS_KEYWORDS if kw in v) >= 2
@@ -99,23 +115,23 @@ class FieldDetector:
                                   round(addr_hits / len(sample), 2),
                                   first_value, "keyword:address", risk)
 
-        # 3) 中文姓名
+        # 4) 中文姓名：仅在字段名也暗示姓名时才判定，避免"商品名称"等被误识别
         name_hits = sum(1 for v in sample if NAME_RE.match(v.strip()))
-        if sample and name_hits / len(sample) >= MATCH_THRESHOLD:
+        is_name_col = any(h in lower_name for h in NAME_HINTS.get("name", []))
+        if sample and name_hits / len(sample) >= MATCH_THRESHOLD and is_name_col:
             field_type, risk = SEMANTIC_TO_TYPE["name"]
             return FieldDetection(name, field_type, "name",
                                   round(name_hits / len(sample), 2),
                                   first_value, "regex:name", risk)
 
-        # 4) 字段名兜底
-        lower = name.lower()
+        # 5) 字段名兜底
         for semantic, hints in NAME_HINTS.items():
-            if any(h in lower for h in hints):
+            if any(h in lower_name for h in hints):
                 field_type, risk = SEMANTIC_TO_TYPE[semantic]
                 return FieldDetection(name, field_type, semantic, 0.5,
                                       first_value, f"colname:{semantic}", risk)
 
-        # 5) 默认非敏感
+        # 6) 默认非敏感
         field_type, risk = SEMANTIC_TO_TYPE["unknown"]
         return FieldDetection(name, field_type, "unknown", 0.3,
                               first_value, "default", risk)

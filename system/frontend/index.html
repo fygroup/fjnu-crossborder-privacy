@@ -741,7 +741,7 @@
             const tbody = document.getElementById('identifierTable');
             const identifiers = data.identifiers || [];
             tbody.innerHTML = identifiers.map(f => {
-                const semantic = f.semantic || semanticToText(f.field_type);
+                const semantic = semanticToText(f.semantic || f.field_type);
                 const tagCls = riskTagClass(f.risk_level);
                 const sample = f.sample != null ? f.sample : '';
                 return `
