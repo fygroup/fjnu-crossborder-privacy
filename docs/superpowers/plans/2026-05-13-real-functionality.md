@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把 http://47.122.45.152/ 的"演示版"改造为可用工具,实现 PRD 六大模块的真功能:真实 k/l 计算 + 真实场景分析 + 真实负面清单 + 真 PDF + RAG 问答 + 自助脱敏。
+**Goal:** 把 http://47.120.27.174/ 的"演示版"改造为可用工具,实现 PRD 六大模块的真功能:真实 k/l 计算 + 真实场景分析 + 真实负面清单 + 真 PDF + RAG 问答 + 自助脱敏。
 
 **Architecture:** FastAPI 后端新增 6 个 API,前端补 2 个面板,Docker 部署不变。智谱 GLM-4 (bigmodel.cn) 兼容 openai SDK,BM25 走 rank-bm25+jieba 免向量数据库,PDF 走 WeasyPrint+wqy-zenhei。
 
@@ -3467,7 +3467,7 @@ git commit -m "chore(deploy): wire LLM env vars, reports tmpfs, and full nginx p
 
 - [ ] **Step 1: 在服务器创建 .env**
 
-SSH 到 47.122.45.152,在 system 目录里:
+SSH 到 47.120.27.174,在 system 目录里:
 
 ```bash
 cd /path/to/system
@@ -3509,8 +3509,8 @@ Expected: JSON 响应正常。
 宿主机 nginx 应该已经把 80 端口转到 `localhost:3000`。从外部:
 
 ```bash
-curl http://47.122.45.152/health
-curl http://47.122.45.152/api/v1/qa/preset
+curl http://47.120.27.174/health
+curl http://47.120.27.174/api/v1/qa/preset
 ```
 
 Expected: 同样的 JSON 响应。
@@ -3558,7 +3558,7 @@ TB20240501020,何炅,18877777777,430101197612048765,湖南省长沙市岳麓区�
 
 - [ ] **Step 2: 端到端浏览器验证清单(对照验收标准 F1-F9)**
 
-打开 http://47.122.45.152/,逐项核对:
+打开 http://47.120.27.174/,逐项核对:
 
 | # | 验收项 | 操作 | Pass 标准 |
 |---|--------|------|----------|
@@ -3662,10 +3662,10 @@ docker-compose up --build -d
 ```bash
 # 1. 健康检查
 curl http://localhost:3000/health           # 容器内
-curl http://47.122.45.152/health            # 实机 nginx 反代后
+curl http://47.120.27.174/health            # 实机 nginx 反代后
 
 # 2. RAG 预设问题
-curl http://47.122.45.152/api/v1/qa/preset
+curl http://47.120.27.174/api/v1/qa/preset
 
 # 3. 浏览器逐项核对 F1-F9 验收清单(见实现计划 Task 20)
 ```

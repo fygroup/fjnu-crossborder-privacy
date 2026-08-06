@@ -11,9 +11,43 @@ def _load_rules() -> List[Dict]:
         return json.load(f)
 
 
+# 英文参数/关键词 → 中文展示名（用于 matched_because 可读化）
+_REASON_I18N = {
+    "ecommerce_fulfillment": "电商订单履约",
+    "logistics": "物流运输",
+    "customs": "海关清关",
+    "taiwan": "台湾",
+    "tw": "台湾",
+    "secret": "秘密",
+    "confidential": "机密",
+    "birthday": "生日",
+    "age": "年龄",
+    "face": "人脸",
+    "fingerprint": "指纹",
+    "location": "位置",
+    "tracking": "轨迹",
+    "gps": "GPS",
+    "coordinates": "坐标",
+    "account": "账户",
+    "card_no": "银行卡号",
+    "iban": "IBAN",
+    "medical": "医疗",
+    "health": "健康",
+    "religion": "宗教",
+    "belief": "信仰",
+    "employee": "员工",
+    "hr": "人力资源",
+}
+
+
 class NegativeListEngine:
     def __init__(self):
         self.rules = _load_rules()
+
+    def _localize_reason(self, reason: str) -> str:
+        for en, zh in _REASON_I18N.items():
+            reason = reason.replace(f"'{en}'", f"'{zh}'")
+        return reason
 
     def check(
         self,
@@ -34,7 +68,7 @@ class NegativeListEngine:
                     "id": rule["id"],
                     "category": rule["category"],
                     "title": rule["title"],
-                    "matched_because": reason,
+                    "matched_because": self._localize_reason(reason),
                     "action": rule["action"],
                     "exemption": rule.get("exemption", ""),
                     "legal_basis": rule.get("legal_basis", ""),
