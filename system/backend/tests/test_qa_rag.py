@@ -27,7 +27,7 @@ def test_fallback_when_no_llm_key(no_llm_env):
 
 def test_compare_returns_differences():
     rag = QARag()
-    hits = rag.retrieve("跨境传输个人信息需要安全评估吗", top_k=5)
+    hits = rag.retrieve("台湾个资法 跨境传输", top_k=5)
     result = rag._compare(hits)
     assert "differences" in result
     assert isinstance(result["differences"], list)

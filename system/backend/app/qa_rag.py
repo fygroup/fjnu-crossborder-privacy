@@ -127,7 +127,7 @@ class QARag:
         if not hits:
             return {
                 "answer": "未在内置法规库中检索到直接相关条款,建议联系合规法务进一步咨询。",
-                "comparison": {"mainland": "", "taiwan": ""},
+                "comparison": self._compare(hits),
             }
         # 退路答案:把 Top3 条款做结构化拼接
         head = f"针对您的问题「{question}」,我们检索到以下相关条款:\n\n"
