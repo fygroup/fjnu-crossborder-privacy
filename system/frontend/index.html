@@ -294,10 +294,10 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>字段名</th>
-                            <th>类型</th>
-                            <th>风险等级</th>
-                            <th>示例值</th>
+                            <th>订单里的字段</th>
+                            <th>属于哪种信息</th>
+                            <th>泄露风险</th>
+                            <th>示例</th>
                         </tr>
                     </thead>
                     <tbody id="identifierTable">
@@ -312,21 +312,23 @@
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
                     <div class="metric-card">
                         <div class="metric-value" id="kValue">3</div>
-                        <div class="metric-label">k-匿名值</div>
+                        <div class="metric-label">身份混淆度</div>
+                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">数值越大，越难从订单组合中定位到具体买家</div>
                         <div class="metric-status status-fail" id="kStatus">❌ 建议 ≥ 5</div>
                     </div>
                     <div class="metric-card">
                         <div class="metric-value" id="lValue">2.1</div>
-                        <div class="metric-label">l-多样性</div>
+                        <div class="metric-label">订单区分度</div>
+                        <div style="color: #888; font-size: 0.85em; margin-top: 4px;">数值越大，相同身份组合下的订单差异越丰富</div>
                         <div class="metric-status status-pass" id="lStatus">✅ 达标</div>
                     </div>
                 </div>
                 <div class="mt-20" style="background: #f5f5f5; padding: 15px; border-radius: 8px;">
-                    <strong>当前检测到的处理方式：</strong>
+                    <strong>当前已识别的脱敏手段：</strong>
                     <span id="currentMethods">掩码脱敏、手机掩码</span>
                 </div>
                 <div class="mt-20">
-                    <strong>💡 整改建议：</strong>
+                    <strong>💡 优化建议：</strong>
                     <ul class="action-list" id="suggestions">
                         <li>k-匿名值为3，建议将收货地址泛化至市级，移除街道和门牌号</li>
                         <li>身份证号建议使用不可逆哈希处理</li>
